@@ -56,26 +56,39 @@ route() { echo "$(date +%s) $*" >> smoke/route.txt; }
   key() { echo "press $1" >&9; route "press $1"; sleep "${2:-4}"; }
 
   # 1. Boot: the strap notice, the MotionPlus notice, the save prompt. Three taps, then
-  #    the game's own prompt: "You're over the drop zone. Jump out and skydive down to
-  #    Wuhu Island!" with a Dive! button in the middle — the pointer on it, A to dive.
+  #    the title screen, which asks for A and B together ("Press A and B together").
   sleep 12
   shot boot
   for step in 1 2 3; do key a 6; done
   shot "title"
+  echo "hold a" >&9; echo "hold b" >&9
+  route "hold a + b (the title's Press A and B together)"
+  sleep 1
+  echo "release a" >&9; echo "release b" >&9
+  sleep 5
+  shot "title-ab"
+  sleep 10
+  shot "after-ab"
+
+  # 2. The prompt "You're over the drop zone ... Dive!" has its button mid-screen: the
+  #    pointer on it, then A.
   echo "pointer 0 0" >&9
   route "pointer 0 0 (the Dive! button)"
   sleep 2
   key a 5
   shot "dive"
-  sleep 20
-  shot "dive-2"
 
-  # 2. The skydive runs to the island; give it time, photographing every 30 s.
+  # 3. The skydive runs to the island; give it time, photographing every 30 s, then the
+  #    title's A+B again in case it comes back.
   for tick in $(seq 1 4); do
     sleep 30
     shot "fall-$tick"
   done
-  key a 6
+  echo "hold a" >&9; echo "hold b" >&9
+  route "hold a + b again"
+  sleep 1
+  echo "release a" >&9; echo "release b" >&9
+  sleep 5
   shot "map"
   sleep 10
   shot "map-idle"
