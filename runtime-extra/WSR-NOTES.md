@@ -53,6 +53,19 @@ that image is the suspect. The fallback is the **PAL** copy (RZTP01, 50 Hz), a r
 Remember: a PAL disc runs at 50 Hz, and the launcher/pictures mention the USA disc — say so in the
 README if the fallback sticks.
 
+Second fallback, **USA and lossless (RVZ)**, the two-game disc (`SP2E01`): it boots a menu that asks
+for Wii Sports or Wii Sports Resort, so a run has to pick the second one on the pointer.
+
+```
+"id": "SP2E01", "region": "USA (NTSC-U, 60 Hz)", "revision": 0,
+"disc": {
+  "source": "https://archive.org/download/SP2E01/Wii%20Sports%20%2B%20Wii%20Sports%20Resort%20%28USA%29%20%28En%2CFr%2CEs%29.rvz",
+  "page": "https://archive.org/details/SP2E01",
+  "size": 1133112684,
+  "sha1": "d5dc9f9956c5fbcc8d87687289e0c92f0e4cc751"
+}
+```
+
 ## The control pipe, as the pinned commit has it (`recomp/README.md`)
 
 `WII_RECOMP_CONTROL=<fifo>`, one command per line. Used by `scripts/smoke-linux.sh`.
