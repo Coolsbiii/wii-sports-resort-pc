@@ -67,29 +67,32 @@ with them: picture size, full screen at start, sound, **MotionPlus** (on by defa
 it), each remote's attachment (none / Nunchuk / Classic), and Save data rows (back up now, start from a
 backup, start from a fresh Wii save). Choices are saved in `play/launcher.ini`; delete it for defaults.
 
-## Keyboard controls
+## Keyboard controls — buttons only, no motion
 
-The shipped `scripts/controllers.ini` puts the remote on keyboard and mouse, and the launcher's
-**Controls…** row repeats the table (`runtime-extra/WSR-CONTROLS.md` has the long version):
+The shipped `scripts/controllers.ini` puts the remote on keyboard and mouse, and the runtime
+(`runtime-extra/wsr_swing.c`) turns each swing press into the gyro burst and accelerometer
+kick a real swing makes. Nothing is waved: `A` forehand, `B` backhand, the D-pad for
+topspin/slice, `1` to shake, `2` + a direction to lean. `runtime-extra/WSR-CONTROLS.md` has
+the per-sport table.
 
 | Key / button | Wii Remote |
 | --- | --- |
-| Mouse | Pointer, aim |
-| Left click or `E` / `Enter` | A — confirm; hold and flick to swing |
-| Right click or `Backspace` | B — cancel, back |
-| `W` `A` `S` `D` or arrows | D-pad and sticks |
-| `Q` | Shake / swing the remote |
-| `1`, `2` | Buttons 1 and 2 |
-| `=` / `-` | + / − |
-| `H` | Home |
+| `A` (`E`, `Enter`, left click) | A — confirm, **forehand swing** |
+| `B` (`Backspace`, right click) | B — back, **backhand swing** |
+| `Left` / `Right` (or `A`/`D`) | **Backhand / forehand** swings |
+| `Up` / `Down` (or `W`/`S`) | **Topspin / slice** pitch swings |
+| `1` / `2` | Shake the remote / hold + a direction to lean |
+| `Q` | The runtime's shake key |
+| Mouse | Pointer: menus, the sport map, aim |
+| `=` / `-`, `H`, `Space` | + / −, Home, Balance Board |
 | `C`, `Z` | Nunchuk C / Z (Power Cruising) |
 | `F2` / `F3` | Next attachment / MotionPlus |
-| `Space` | Balance Board step |
 | `F11` or `Alt+Enter` | Full screen |
 
-Any controller SDL3 knows (Xbox, PlayStation, Switch Pro, Switch 2) drives the same simulated remote:
-sticks move and point, face buttons are A/B/1/2, the right shoulder is the swing, and a pad with a gyro
-feeds the MotionPlus from its gyro. Everything is rebindable in `play/controllers.ini`.
+Any controller SDL3 knows (Xbox, PlayStation, Switch Pro, Switch 2) plays the same way:
+right face button = forehand, bottom face / ZR = backhand, D-pad the same swings, left face
+= shake. `WII_RECOMP_SWING=0` turns the button swings off. Everything is rebindable in
+`play/controllers.ini`.
 
 ## HD textures
 

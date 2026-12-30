@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # Play test: boots the built game under Xvfb with the software Vulkan driver (lavapipe),
-# drives it on the runtime's control pipe like a person (A taps, the pointer, a swing) and
-# photographs every gate. The runtime recreates its pipe itself (unlink + mkfifo), so the
-# writer connects only after the pipe appears.
+# drives it on the runtime's control pipe like a person (A taps, the pointer, button
+# swings) and photographs every gate. The runtime recreates its pipe itself (unlink +
+# mkfifo), so the writer connects only after the pipe appears.
 #
-# v2 — boot, then a pointer sweep of the sport-select map, then a swing.
+# v3 — buttons only: boot, sit through the title's skydive, pick a sport on the pointer,
+# then swing with A (forehand) and B (backhand) — runtime-extra/wsr_swing.c turns each
+# press into the gyro + accel gesture the game reads.
 set -uo pipefail
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -51,23 +53,29 @@ route() { echo "$(date +%s) $*" >> smoke/route.txt; }
   route "pipe open"
   n=1
   shot() { printf 'shot %s/smoke/shot-%02d.ppm\n' "$HERE" "$n" >&9; route "shot $n ($1)"; n=$((n + 1)); }
-  key() { echo "press $1" >&9; route "press $1"; sleep 4; }
+  key() { echo "press $1" >&9; route "press $1"; sleep "${2:-4}"; }
 
-  # 1. Boot: strap notice, the MotionPlus screen, the save prompt, the title. A goes on.
+  # 1. Boot: the strap notice, the MotionPlus notice, the save prompt. Three taps, then
+  #    let the title's skydive run without a button pressed (an A in the middle of it
+  #    sends it back to the start).
   sleep 12
   shot boot
-  for step in $(seq 1 12); do key a; if [ $((step % 3)) -eq 0 ]; then shot "boot+$step"; fi; done
-  shot after-boot
+  for step in 1 2 3; do key a 6; done
+  shot "title"
+  sleep 45
+  shot "after-skydive"
+  sleep 25
+  shot "map"
 
-  # 2. The island map: the pointer picks a sport. Sweep it in a grid, clicking A at each
-  #    spot, and photograph what each click opens.
-  for gy in 0.30 0.00 -0.30; do
-    for gx in -0.55 0.00 0.55; do
+  # 2. The island map: the pointer picks a sport. Sweep it, click A at each spot, and
+  #    photograph what opens.
+  for gy in 0.25 0.00 -0.25; do
+    for gx in -0.50 0.00 0.50; do
       echo "pointer $gx $gy" >&9
       route "pointer $gx $gy"
       sleep 3
       echo "press a" >&9
-      route "pointer-press a"
+      route "pointer-click a"
       sleep 5
       shot "sweep $gx $gy"
       echo "press b" >&9
@@ -76,23 +84,15 @@ route() { echo "$(date +%s) $*" >> smoke/route.txt; }
     done
   done
 
-  # 3. Whatever a click opened: go on through it, then swing. Each swing turns the remote
-  #    about a different axis (degrees a second: x = pitch, y = yaw, z = roll) so the run
-  #    shows which way the game reads a swing through its MotionPlus.
-  for step in $(seq 1 8); do key a; shot "into-sport+$step"; done
-  axes=("0 0 900" "-900 0 0" "0 900 0" "0 0 -900" "900 0 0" "0 -900 0")
-  for swing in 1 2 3 4 5 6; do
-    axis=${axes[$((swing - 1))]}
-    echo "gyro $axis" >&9
-    echo "accel 0 1.4 0.4" >&9
-    route "swing $swing (gyro $axis + accel)"
-    sleep 1
-    echo "gyro 0 0 0" >&9
-    echo "accel 0 0 1" >&9
+  # 3. Into whatever opened, then swing on buttons: A forehand, B backhand, up and down
+  #    for the pitch swings. Each is a real gyro + accel gesture from the runtime patch.
+  for step in 1 2 3; do key a 5; shot "into-sport-$step"; done
+  for swing in a b up down a b; do
+    echo "press $swing" >&9
+    route "button swing $swing"
     sleep 2
-    echo "press a" >&9
-    sleep 3
     shot "swing-$swing"
+    sleep 2
   done
   echo "power" >&9; route "power"
 ) &
@@ -104,7 +104,7 @@ kill "$GAME_PID" 2>/dev/null || true
 wait "$GAME_PID" || true
 
 echo "--- run log highlights:"
-grep -aE "drive:|title |running from|vi:|panic|fatal|crash|stop:|motionplus|MotionPlus|controllers|gap:" smoke/run.log | head -40 || true
+grep -aE "drive:|title |running from|vi:|panic|fatal|crash|stop:|motionplus|MotionPlus|controllers|gap:|swing" smoke/run.log | head -40 || true
 echo "--- last lines:"
 tail -n 8 smoke/run.log || true
 for ppm in smoke/shot-*.ppm; do

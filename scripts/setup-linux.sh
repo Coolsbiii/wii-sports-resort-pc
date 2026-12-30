@@ -92,8 +92,9 @@ git -C "$RUNTIME" checkout --quiet "$RUNTIME_COMMIT"
 # Apply the 2 GB .wrd fix the pinned runtime predates (no-op on Linux, needed for the
 # Windows build; see scripts/patch-runtime.py).
 python3 "$HERE/scripts/patch-runtime.py" "$RUNTIME"
-# HD texture loader: extra runtime sources; build_file.py compiles every runtime/*.c.
+# HD texture loader and button swings: extra runtime sources; build_file.py compiles every runtime/*.c.
 cp "$HERE/runtime-extra/hd_textures.c" "$HERE/runtime-extra/hd_textures.h" "$HERE/runtime-extra/stb_image.h" "$RUNTIME/recomp/runtime/"
+cp "$HERE/runtime-extra/wsr_swing.c" "$HERE/runtime-extra/wsr_swing.h" "$RUNTIME/recomp/runtime/"
 
 # SDL3 (controllers) from source, into ~/.local unless the system has it.
 export SDL3_PREFIX=${SDL3_PREFIX:-$HOME/.local}

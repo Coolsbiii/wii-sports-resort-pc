@@ -46,6 +46,16 @@ GX_INCLUDE_ANCHOR = '#include "memory_watch.h"'
 GX_INCLUDE_FIX = '#include "hd_textures.h"\n#include "memory_watch.h"'
 
 EXTRACT_ANCHOR = '    subprocess.run([nodtool, "extract", "--validate", str(disc), str(unfinished)], check=True)'
+SWING_INCLUDE_ANCHOR = '#include "cpu.h"\n#include "input.h"'
+SWING_INCLUDE_FIX = '#include "cpu.h"\n#include "input.h"\n#include "wsr_swing.h"'
+SWING_CALL_ANCHOR = ('  if (now < p->shake_until) out->accel[1] += (now / (SHAKE_SWING_MS * TICKS_PER_MS)) % 2 ? SHAKE_G : -SHAKE_G;\n'
+                     '  pthread_mutex_unlock(&lock);')
+SWING_CALL_FIX = ('  if (now < p->shake_until) out->accel[1] += (now / (SHAKE_SWING_MS * TICKS_PER_MS)) % 2 ? SHAKE_G : -SHAKE_G;\n'
+                  '  // Button swings for Wii Sports Resort (runtime-extra/wsr_swing.c): the game reads every hit\n'
+                  '  // from the MotionPlus gyro and the remote\'s accel, so a keyboard or a pad with no motion\n'
+                  '  // gets the gesture added to the report here.\n'
+                  '  wsr_swing_apply(player, out, now);\n'
+                  '  pthread_mutex_unlock(&lock);')
 EXTRACT_FIX = ('    try:\n'
                '        subprocess.run([nodtool, "extract", "--validate", str(disc), str(unfinished)], check=True)\n'
                '    except subprocess.CalledProcessError:\n'
@@ -112,6 +122,18 @@ def patch(runtime_dir):
         text = text.replace(GX_RETURN_ANCHOR, GX_RETURN_FIX, 1)
         gx.write_text(text)
         notes.append("patched gx_texture.c HD textures")
+
+    input_c = Path(runtime_dir) / "recomp/runtime/input.c"
+    text = input_c.read_text()
+    if "wsr_swing.h" in text:
+        notes.append("already patched input.c button swings")
+    elif SWING_INCLUDE_ANCHOR not in text or SWING_CALL_ANCHOR not in text:
+        raise SystemExit(f"patch-runtime: input.c anchors missing in {input_c} (runtime checkout changed?)")
+    else:
+        text = text.replace(SWING_INCLUDE_ANCHOR, SWING_INCLUDE_FIX, 1)
+        text = text.replace(SWING_CALL_ANCHOR, SWING_CALL_FIX, 1)
+        input_c.write_text(text)
+        notes.append("patched input.c button swings (runtime-extra/wsr_swing.c)")
 
     extract = Path(runtime_dir) / "recomp/tools/extract_disc.py"
     text = extract.read_text()

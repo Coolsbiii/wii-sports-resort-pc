@@ -90,8 +90,9 @@ if ($LASTEXITCODE) { throw "Couldn't check out the runtime" }
 # without FILE_OFFSET_BITS=64); patch it in place, idempotently.
 & $python "$here\scripts\patch-runtime.py" $runtime
 if ($LASTEXITCODE) { throw "patch-runtime failed" }
-# HD texture loader: extra runtime sources; build_file.py compiles every runtime\*.c.
+# HD texture loader and button swings: extra runtime sources; build_file.py compiles every runtime\*.c.
 Copy-Item "$here\runtime-extra\hd_textures.c", "$here\runtime-extra\hd_textures.h", "$here\runtime-extra\stb_image.h" -Destination "$runtime\recomp\runtime" -Force
+Copy-Item "$here\runtime-extra\wsr_swing.c", "$here\runtime-extra\wsr_swing.h" -Destination "$runtime\recomp\runtime" -Force
 
 # 4. Extract the disc to a folder, translate the disc's PowerPC code to C, compile it
 #    and pack it as one .wrd image.

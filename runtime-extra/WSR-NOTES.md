@@ -13,6 +13,7 @@ Mario Sports Mix port runs). Bump only on evidence, and write the reason here.
 | `-D_FILE_OFFSET_BITS=64` in `recomp/translate/build_file.py` (Windows) | mingw-w64 `stat()` returns EOVERFLOW on a `.wrd` over 2 GB without it; the game never starts. |
 | `pads.c`: pass a pad's pointer only when the pad moved it | A resting pad sits at (0, 0) and erased the mouse pointer on every poll. |
 | `gx_texture.c`: call `hd_texture_apply()` after a decode | The HD texture loader (`runtime-extra/hd_textures.c`, Dolphin `tex1_…` names). |
+| `input.c`: `wsr_swing_apply()` at the end of `input_snapshot()` | **Button swings.** The game reads every hit from the MotionPlus gyro and the remote's accelerometer; a keyboard or a motion-less pad has neither. `runtime-extra/wsr_swing.c` arms a gesture on a button's rising edge: a sin-shaped gyro burst (`GYRO_PEAK` 900°/s over 200 ms) on the axis the sport reads, with the matching accel pulse (1.8 g), a `1` shake and a `2` + direction lean (28°). `WII_RECOMP_SWING=0` turns it off. |
 | `extract_disc.py`: retry without `--validate` when nodtool's hash check fails | The archive.org USA Rev 1 copy (item `wii-sports-resort-usa-en-fr-es-rev-1.-7z`) is a scrubbed WBFS: the SHA-1 of the archive is right and `sys/main.dol` extracts clean, but `files/banner.tpl` fails nodtool's H0 check ("Invalid H0 hash! (block 0)"). The patch extracts it again without the check and prints a warning. If a later load fails, the disc is the suspect — the EUR item `wii-sports-resort-eur-en-fr-de-es-it` holds a raw PAL WBFS. |
 
 **Not carried: the REACH_X patch.** 177 was Mario Sports Mix's number — its menus move the cursor
@@ -30,6 +31,20 @@ control-pipe `motionplus on|off`, and control-pipe `gyro x y z`.
 Upstream's own note on the PR: *"Not run yet. A game that uses MotionPlus … such as Wii Sports Resort."*
 
 Anything fixed here goes in this file: what the runtime did, what the game asked for, what changed.
+
+## Button swings — the scheme, and what is still to measure
+
+The argument for buttons over motion is in `WSR-CONTROLS.md`. The runtime side is
+`wsr_swing.c`: one block of constants at the top (`SWING_MS` 200, `GYRO_PEAK` 900°/s,
+`ACCEL_PEAK` 1.8 g, `LEAN_DEGREES` 28, `SHAKE_G` 2.5), and the axes each button drives —
+`BUTTON_A`/`BUTTON_RIGHT` yaw +, `BUTTON_B`/`BUTTON_LEFT` yaw −, `BUTTON_UP` pitch +,
+`BUTTON_DOWN` pitch −, `BUTTON_ONE` shake, `BUTTON_TWO` + a direction lean.
+
+The game's own axes for its remote (`motionplus_gyro_bytes`): `gyro[0]` pitch (the remote
+tipped forward/back), `gyro[1]` roll (twisted), `gyro[2]` yaw (turned left/right). A table
+tennis swing reads yaw; bowling reads the forward/back arc — if a sport turns out to read
+another axis, that is a one-line change in `wsr_swing_apply` and a note here saying which
+sport and which measurement said so.
 
 ## The disc, and the fallback
 
