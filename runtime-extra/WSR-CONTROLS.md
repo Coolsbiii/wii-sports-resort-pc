@@ -1,69 +1,71 @@
 # Wii Sports Resort — buttons only, no motion
 
-Wii Sports Resort was built around a swinging Wii Remote and a MotionPlus. This port turns
-that into buttons: the runtime hands the game a real gesture for every swing press — a
-short gyro burst on the right axis plus the accelerometer kick that goes with it
-(`runtime-extra/wsr_swing.c`) — so a keyboard, a mouse and any pad play every sport
-without waving anything.
+Every sport on the disc played on buttons. The runtime hands the game a real gesture for
+each swing press — a diagonal swing of yaw and pitch at 900°/s over 200 ms with the
+accelerometer kick that goes with it (`runtime-extra/wsr_swing.c`) — so a keyboard, a mouse
+and any pad play every event without waving anything. `WII_RECOMP_SWING=0` turns the button
+swings off.
 
-`WII_RECOMP_SWING=0` turns the button swings off (for comparing against the pipe's raw
-`gyro x y z`).
+## The buttons
 
-## Keyboard and mouse
+| Key | Pad (Xbox / PS / Switch) | Gesture |
+| --- | --- | --- |
+| `E` / `Enter` / left click | right face button | **A** — the right-hand swing (forehand), diagonal up-right |
+| `Backspace` / right click | bottom face / ZR | **B** — the left-hand swing (backhand), diagonal up-left |
+| `D` / `→` | D-pad right | the same right-hand swing |
+| `A` / `←` | D-pad left | the same left-hand swing |
+| `W` / `↑` | D-pad up | the **forward** swing — bowl, throw, shoot, golf downswing |
+| `S` / `↓` | D-pad down | the **back** swing — slice, chop, backswing |
+| `1` (tap or hold) | left face / X | shake the remote; held, it shakes steadily (pedalling, paddling) |
+| `2` held + `←` / `→` | ZL + stick / D-pad | lean the remote that way (edge, draw, twist, bank) |
+| Mouse | right stick | the pointer: menus, the sport map, archery aim |
+| `Q` | R shoulder | the runtime's own shake |
+| `Space` | — | Balance Board step |
+| `F2` / `F3` | — | next attachment / MotionPlus |
+| `F11` or `Alt+Enter` | — | full screen |
 
-| Key / button | In the sports |
-| --- | --- |
-| **`A`** (`E` / `Enter` / left click — the Wii A button) | **Forehand** — the right-hand swing (yaw, right) |
-| **`B`** (`Backspace` / right click) | **Backhand** — the left-hand swing (yaw, left) |
-| `→` / `D` (D-pad right) | Forehand, the same swing |
-| `←` / `A` (D-pad left) | Backhand, the same swing |
-| `↑` / `W` (D-pad up) | Topspin / forward pitch swing |
-| `↓` / `S` (D-pad down) | Slice / back pitch swing |
-| `1` | Shake the remote (the accelerometer shake — wakeboarding, "shake it" prompts) |
-| `2` held + a direction | Lean the remote that way (golf backswing, archery draw, wakeboard edge) |
-| Mouse | The pointer: menus, the sport map, archery aim |
-| `Q` | Shake, as the runtime's own shake key |
-| `=` / `-`, `H`, `Space` | + / −, Home, Balance Board |
-| `F2` / `F3` | Next attachment / MotionPlus (leave it on) |
-| `F11` or `Alt+Enter` | Full screen |
+The letter keys `A` `D` `W` `S` are the Wii's D-pad; the Wii's own A button is `E` / `Enter`.
 
-The `A` key and the Wii A button are different things: the letter keys are the Wii's D-pad
-(`A` `D` `W` `S`), and `E` / `Enter` is the Wii's A button.
+## Every sport, every event
 
-## Controller
-
-Any pad SDL3 knows (Xbox, PlayStation, Switch Pro, Switch 2):
-
-| Button | Action |
-| --- | --- |
-| Right face button (Xbox B, PS circle, Switch A) | Forehand |
-| Bottom face button / ZR (Xbox A, PS cross, Switch B) | Backhand |
-| D-pad | The same swings: left/right = backhand/forehand, up/down = topspin/slice |
-| Left face button (Xbox X) / `1` | Shake |
-| `2` + left/right on the stick or D-pad | Lean |
-| Right stick / left stick | Pointer where the sport reads one |
-| `+` / `−` / Home | Menu, pause, Home |
-
-A pad's own gyro is ignored on purpose: the button swings are the scheme, so a wired Xbox
-pad, a PS pad and a Switch pad all play the same game the same way.
+| Sport | Event | What to press |
+| --- | --- | --- |
+| **Swordplay** | Duel | `A` / `B` slash right and left, `W` / `S` the high and low cuts, `1` to block a blow |
+| | Speed Slice | the same, matching the referee's called direction: the right button for right, the left for left |
+| | Showdown | `A` / `B` / `W` / `S` at the direction the incoming Mii is on |
+| **Wakeboarding** | Wakeboarding | `2` + `←` / `→` the edge, `W` the jump off the wake, `1` the spin |
+| **Frisbee** | Frisbee Dog | `A` / `B` the throw, `2` + `←` / `→` to steer the disc left or right |
+| | Frisbee Golf | `A` the throw, `W` the long throw, `S` the short one |
+| **Archery** | Archery | mouse aims, `2` + `←` draws the bow, `A` releases, `S` lowers the aim |
+| **Basketball** | 3-Point Contest | `W` shoots, `A` / `B` the left and right shots |
+| | Pickup Game | `A` pass, `B` shoot, `W` jump shot, `1` block |
+| **Table Tennis** | Match | `A` forehand, `B` backhand, `W` topspin, `S` chop |
+| | Return Challenge | the same — one button per return, `W` to loop it back |
+| **Bowling** | Standard Game | `W` the delivery (the forward arc), `S` the backswing, `2` + `←` / `→` to angle the line |
+| | 100-Pin Game | the same; `A` / `B` adds the right or left hook |
+| | Spin Control | `2` + `←` / `→` spins the ball, `W` delivers |
+| **Golf** | 3 Holes / 9 Holes | `2` + `←` the backswing, `W` the downswing; `A` / `B` aim right or left |
+| **Cycling** | Road Race / VS | hold `1` to pedal, `2` + `←` / `→` to steer, `W` the standing sprint |
+| **Canoeing** | Canoeing | `A` / `B` paddle right and left, hold `1` to paddle steadily on the same side, `W` the big stroke |
+| **Power Cruising** | Slalom Gate / VS | `2` + `←` / `→` twists the handlebar (the Nunchuk attachment), `W` throttle, `S` brake |
+| **Air Sports** | Island Flyover | mouse flies the plane (the pointer), `W` speed up, `S` slow down, `1` the flare |
+| | Skydive | mouse steers, `W` / `S` fall faster or slower, `A` / `B` the ring's direction, `1` the pose |
+| | Dogfight | mouse aims, `W` boost, `A` the cannon |
+| | Air Sports (2 players) | player 1 the pointer and the keys above; player 2 on a pad: right stick aims, right face boost, bottom face fire |
 
 ## Which button is which sport
 
-| Sport | What a press does |
-| --- | --- |
-| Table Tennis | `A` forehand, `B` backhand; hold `Up` for topspin, `Down` for a chop |
-| Bowling | `A` bowls the forward swing (the game reads the speed and the line of the yaw), `Down` for the spare-angle back swing |
-| Swordplay | `A` / `B` slash right and left, `Up` / `Down` the high and low cuts, `1` to block |
-| Golf | `2` + `Left` the backswing, `A` the downswing |
-| Archery | Mouse aims, `2` + `Left` draws the bow, `A` releases |
-| Frisbee / Basketball / Wakeboarding / Cycling / Canoeing | `A` the throw / shot / paddle, `1` to shake, `2` + a direction to lean |
+One rule underneath: **`A` swings right, `B` swings left, `W` swings forward, `S` swings
+back**, and `2` + a direction leans the remote. Whatever a sport reads — yaw for a tennis
+hit, pitch for the bowl, the whole arc for a sword slash — the diagonal swing feeds it.
 
-The full list of what each sport reads is in `runtime-extra/WSR-NOTES.md`; the numbers
-(the 200 ms swing, 900°/s peak, 1.8 g accel, 28° lean) are the ones the CI play test
-measured and are retuned there, in one block at the top of `wsr_swing.c`.
+The axes and signs are tuned against the CI play test. If a sport turns out to read the other
+way round (a forehand the game calls a backhand), it is one sign in `wsr_swing.c`'s mix
+table and a line in `WSR-NOTES.md` saying which sport and which shot said so.
 
 ## Where the bindings live
 
-`play/controllers.ini` (written beside the game on first start; the preset ships in
-`play/`). Every key is rebindable there — the swings live on the Wii Remote's own buttons
-(`a`, `b`, the D-pad, `1`, `2`), so rebinding those rebinds the swings too.
+`play/controllers.ini` (written beside the game on first start; the preset ships in `play/`).
+The swings sit on the Wii Remote's own buttons — the A and B buttons, the D-pad, `1`, `2` —
+so rebinding those rebinds the swings too. `runtime-extra/WSR-CONTROLS.md` is this file;
+the launcher's **Controls…** row repeats the short table.

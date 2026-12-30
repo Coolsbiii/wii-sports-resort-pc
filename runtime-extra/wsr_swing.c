@@ -1,16 +1,23 @@
 // Button swings for Wii Sports Resort: the verbs a Wiimote player does with their wrist,
 // on buttons. See wsr_swing.h for where it is called from.
 //
-//   A or D-pad right     forehand / right-hand swing (yaw, +)
-//   B or D-pad left      backhand / left-hand swing (yaw, -)
-//   D-pad up             topspin / forward pitch swing (pitch, +)
-//   D-pad down           slice / back pitch swing (pitch, -)
-//   1                    shake the remote (the accelerometer, as Q does)
-//   2 held + left/right  lean the remote that way (gravity turns, as a tilted Wiimote)
+// Every sport on the disc, on one set of buttons:
 //
-// A swing is a sin-shaped gyro burst (GYRO_PEAK degrees a second at its middle) with the
-// accelerometer pulse that goes with it. The numbers and the axes are the ones measured
-// on Table Tennis and Bowling in the CI play test; retune them here, not in the game.
+//   A button / D-pad right   swing to the RIGHT, up on a diagonal (forehand)
+//   B button / D-pad left    swing to the LEFT, up on a diagonal (backhand)
+//   D-pad up                 the forward swing (topspin, bowl, throw, shoot, golf downswing)
+//   D-pad down               the back swing (slice, chop, golf backswing)
+//   1 held                   a steady shake — pedalling a bike, paddling, "shake it" prompts
+//   2 held + a direction     lean the remote that way: wakeboard edge, archery draw,
+//                            Power Cruising twist, Island Flyover bank
+//
+// A real swing is never a single axis: it turns the remote sideways and forward together,
+// so a swing is a mix of yaw and pitch with the accelerometer kick that goes with it.
+// The games on the disc read different parts of that: table tennis reads the yaw, golf and
+// bowling the pitch arc, swordplay the whole arc. A diagonal swing feeds all of them.
+//
+// The numbers are the ones the CI play test measured; retune them in this one block, not
+// in the game.
 #include "wsr_swing.h"
 
 #include <math.h>
@@ -29,10 +36,16 @@ static const float ACCEL_PEAK = 1.8f; // g at the middle of a swing
 static const float SHAKE_G = 2.5f;    // input.c's SHAKE_G
 static const float LEAN_DEGREES = 28; // how far a lean turns the remote
 
+// One gesture, as the two rotations a wrist makes: yaw (left/right) and pitch (forward/back).
+typedef struct { float yaw, pitch; } Mix;
+static const Mix FORE_HAND = {0.75f, 0.55f};   // right, up on a diagonal
+static const Mix BACK_HAND = {-0.75f, 0.55f};  // left, up on a diagonal
+static const Mix FORWARD = {0.12f, 1.0f};      // the bowl / throw / shoot arc
+static const Mix BACKWARD = {0.08f, -0.85f};   // the slice / chop / backswing
+
 typedef struct {
   uint64_t until;     // the swing runs until here (0 = none)
-  int axis;           // 2 yaw (left/right), 0 pitch (up/down)
-  float sign;
+  Mix mix;            // what it is worth on each axis
   uint64_t shake_until;
   uint32_t held;      // the buttons seen last snapshot, for the rising edges
 } Buttons;
@@ -50,9 +63,8 @@ static int enabled(void) {
   return state;
 }
 
-static void arm(Buttons *b, int axis, float sign, uint64_t now) {
-  b->axis = axis;
-  b->sign = sign;
+static void arm(Buttons *b, Mix mix, uint64_t now) {
+  b->mix = mix;
   b->until = now + ms(SWING_MS);
 }
 
@@ -63,31 +75,35 @@ void wsr_swing_apply(int player, PlayerState *out, uint64_t now) {
   b->held = out->buttons;
 
   // A rising edge on a swing button. Held buttons do not repeat: one press, one swing.
-  if (pressed & (BUTTON_A | BUTTON_RIGHT)) arm(b, 2, 1, now);
-  if (pressed & (BUTTON_B | BUTTON_LEFT)) arm(b, 2, -1, now);
-  if (pressed & BUTTON_UP) arm(b, 0, 1, now);
-  if (pressed & BUTTON_DOWN) arm(b, 0, -1, now);
-  if (pressed & BUTTON_ONE) b->shake_until = now + ms(SHAKE_MS);
+  if (pressed & (BUTTON_A | BUTTON_RIGHT)) arm(b, FORE_HAND, now);
+  if (pressed & (BUTTON_B | BUTTON_LEFT)) arm(b, BACK_HAND, now);
+  if (pressed & BUTTON_UP) arm(b, FORWARD, now);
+  if (pressed & BUTTON_DOWN) arm(b, BACKWARD, now);
 
-  if (now < b->until) {
-    float done = 1.0f - (float)(b->until - now) / (float)ms(SWING_MS);
-    float envelope = sinf(3.14159265f * done);
-    out->gyro[b->axis] += b->sign * GYRO_PEAK * envelope;
-    // The remote's own axes: a yaw swing kicks it sideways (x), a pitch swing along its
-    // length (y). The game reads this for the sports that time a hit by the accel.
-    out->accel[b->axis == 2 ? 0 : 1] += b->sign * ACCEL_PEAK * envelope;
-  } else {
-    b->until = 0;
-  }
-
+  // 1 held keeps shaking, which is how a bike gets pedalled and a canoe paddled; a tap of
+  // 1 is the same shake once, as input.c's own shake key does it.
+  if (out->buttons & BUTTON_ONE) b->shake_until = now + ms(SHAKE_MS / 2);
   if (now < b->shake_until) {
     out->accel[1] += (now / ms(SHAKE_SWING_MS)) % 2 ? SHAKE_G : -SHAKE_G;
   }
 
+  if (now < b->until) {
+    float done = 1.0f - (float)(b->until - now) / (float)ms(SWING_MS);
+    float envelope = sinf(3.14159265f * done);
+    // The remote's own axes: gyro[0] pitch, gyro[1] roll, gyro[2] yaw.
+    out->gyro[2] += b->mix.yaw * GYRO_PEAK * envelope;
+    out->gyro[0] += b->mix.pitch * GYRO_PEAK * envelope;
+    // And the accelerometer, whose own axes are x to the remote's right and y along it.
+    out->accel[0] += b->mix.yaw * ACCEL_PEAK * envelope;
+    out->accel[1] += b->mix.pitch * ACCEL_PEAK * envelope;
+  } else {
+    b->until = 0;
+  }
+
   // 2 + a direction leans the remote, which is how the games that want the remote held
-  // over see a golf backswing, an archery draw or a wakeboard edge. Nothing is remembered
-  // here: out is a fresh copy of the player's report each snapshot, so letting go puts
-  // the gravity back at rest.
+  // over see a golf backswing, an archery draw, a wakeboard edge or a scooter's twist.
+  // Nothing is remembered here: out is a fresh copy of the player's report each snapshot,
+  // so letting go puts the gravity back at rest.
   int lean = 0;
   if (out->buttons & BUTTON_TWO) {
     if (out->buttons & BUTTON_RIGHT) lean = 1;

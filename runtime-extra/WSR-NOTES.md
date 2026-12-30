@@ -34,17 +34,22 @@ Anything fixed here goes in this file: what the runtime did, what the game asked
 
 ## Button swings — the scheme, and what is still to measure
 
-The argument for buttons over motion is in `WSR-CONTROLS.md`. The runtime side is
-`wsr_swing.c`: one block of constants at the top (`SWING_MS` 200, `GYRO_PEAK` 900°/s,
-`ACCEL_PEAK` 1.8 g, `LEAN_DEGREES` 28, `SHAKE_G` 2.5), and the axes each button drives —
-`BUTTON_A`/`BUTTON_RIGHT` yaw +, `BUTTON_B`/`BUTTON_LEFT` yaw −, `BUTTON_UP` pitch +,
-`BUTTON_DOWN` pitch −, `BUTTON_ONE` shake, `BUTTON_TWO` + a direction lean.
+The argument for buttons over motion is in `WSR-CONTROLS.md`, with the table for every sport
+and every event on the disc. The runtime side is `wsr_swing.c`: one block of constants at the
+top (`SWING_MS` 200, `GYRO_PEAK` 900°/s, `ACCEL_PEAK` 1.8 g, `LEAN_DEGREES` 28, `SHAKE_G` 2.5)
+and a mix table of gestures — `FORE_HAND` yaw +0.75 / pitch +0.55, `BACK_HAND` −0.75 / +0.55,
+`FORWARD` +0.12 / +1.0, `BACKWARD` +0.08 / −0.85 — armed by `BUTTON_A` / `BUTTON_RIGHT`,
+`BUTTON_B` / `BUTTON_LEFT`, `BUTTON_UP` and `BUTTON_DOWN`. `BUTTON_ONE` holds a steady shake,
+`BUTTON_TWO` with a direction leans the remote.
+
+A real swing turns the remote sideways *and* forward, so the gesture is a diagonal mix rather
+than one axis: table tennis reads the yaw, golf and bowling the pitch arc, swordplay the
+whole arc, and one mix feeds them all.
 
 The game's own axes for its remote (`motionplus_gyro_bytes`): `gyro[0]` pitch (the remote
-tipped forward/back), `gyro[1]` roll (twisted), `gyro[2]` yaw (turned left/right). A table
-tennis swing reads yaw; bowling reads the forward/back arc — if a sport turns out to read
-another axis, that is a one-line change in `wsr_swing_apply` and a note here saying which
-sport and which measurement said so.
+tipped forward/back), `gyro[1]` roll (twisted), `gyro[2]` yaw (turned left/right). If a sport
+turns out to read another axis or the other sign, that is a one-line change in the mix table
+and a note here saying which sport and which shot said so.
 
 ## The disc, and the fallback
 

@@ -77,11 +77,13 @@ the per-sport table.
 
 | Key / button | Wii Remote |
 | --- | --- |
-| `A` (`E`, `Enter`, left click) | A — confirm, **forehand swing** |
-| `B` (`Backspace`, right click) | B — back, **backhand swing** |
-| `Left` / `Right` (or `A`/`D`) | **Backhand / forehand** swings |
-| `Up` / `Down` (or `W`/`S`) | **Topspin / slice** pitch swings |
-| `1` / `2` | Shake the remote / hold + a direction to lean |
+| `A` (`E`, `Enter`, left click) | A — confirm, **the right-hand swing** (diagonal up-right) |
+| `B` (`Backspace`, right click) | B — back, **the left-hand swing** (diagonal up-left) |
+| `↑` / `W` (D-pad up) | **Forward swing** — bowl, throw, shoot, golf downswing |
+| `↓` / `S` (D-pad down) | **Back swing** — slice, chop, backswing |
+| `←` `→` / `A` `D` (D-pad) | The same left / right swings |
+| `1` (tap or hold) | Shake the remote; held, a steady shake (pedalling, paddling) |
+| `2` held + a direction | Lean the remote (edge, bow draw, twist, bank) |
 | `Q` | The runtime's shake key |
 | Mouse | Pointer: menus, the sport map, aim |
 | `=` / `-`, `H`, `Space` | + / −, Home, Balance Board |
