@@ -26,12 +26,14 @@ $pictures = @(
   @{ Label = '4x (sharpest)'; Value = '4' }
 )
 $attachments = @('none', 'nunchuk', 'classic')
+$profiles = @('default', 'tennis', 'bowl', 'golf', 'sword', 'spin')
 
 $settings = @{
   picture = '2/1'
   fullscreen = 'no'
   sound = 'yes'
   motionplus = 'yes'
+  profile = 'default'
   player1 = 'none'
   player2 = 'none'
   player3 = 'none'
@@ -52,6 +54,7 @@ function Read-Config {
       'fullscreen' { if ($value -in 'yes', 'no') { $settings.fullscreen = $value } }
       'sound'      { if ($value -in 'yes', 'no') { $settings.sound = $value } }
       'motionplus' { if ($value -in 'yes', 'no') { $settings.motionplus = $value } }
+      'profile'    { if ($profiles -contains $value) { $settings.profile = $value } }
       'player1'    { if ($attachments -contains $value) { $settings.player1 = $value } }
       'player2'    { if ($attachments -contains $value) { $settings.player2 = $value } }
       'player3'    { if ($attachments -contains $value) { $settings.player3 = $value } }
@@ -67,7 +70,8 @@ function Save-Config {
     "picture = $($settings.picture)",
     "fullscreen = $($settings.fullscreen)",
     "sound = $($settings.sound)",
-    "motionplus = $($settings.motionplus)"
+    "motionplus = $($settings.motionplus)",
+    "profile = $($settings.profile)"
   )
   for ($p = 1; $p -le 4; $p++) { $lines += "player$p = $($settings["player$p"])" }
   [IO.File]::WriteAllLines($configPath, $lines)
@@ -120,6 +124,10 @@ function Start-Game {
   # any value but 0 starts full screen, and WII_RECOMP_MUTE is read as "set at all" -- so
   # it is removed from the environment when the sound should play.
   $env:WII_RECOMP_SCALE = $settings.picture
+  # The swing profile goes both ways: the runtime reads it from wsr-swing.ini beside the
+  # game, and the environment overrides the file, so the two always agree.
+  Set-Content -Path (Join-Path $play 'wsr-swing.ini') -Value ("profile = " + $settings.profile) -Encoding ASCII
+  $env:WII_RECOMP_SWING_PROFILE = $settings.profile
   if ($settings.fullscreen -eq 'yes') { $env:WII_RECOMP_FULLSCREEN = '1' }
   else { Remove-Item Env:\WII_RECOMP_FULLSCREEN -ErrorAction SilentlyContinue }
   if ($settings.sound -eq 'no') { $env:WII_RECOMP_MUTE = '1' }
@@ -201,6 +209,7 @@ Add-Row '' $motionPlusBox
 for ($p = 1; $p -le 4; $p++) {
   Add-Row "Player $p's remote" (New-Choice $settings["player$p"] $attachments)
 }
+Add-Row 'Swing profile' (New-Choice $settings.profile $profiles)
 
 # Save data: pick what the next Play starts from (the current save, a backup to restore, or
 # a fresh Wii save) and back up on demand. Restoring or starting fresh always backs up and
@@ -281,6 +290,8 @@ $playButton.Add_Click({
       $box = $grid.GetControlFromPosition(1, $p + 3)
       $settings["player$p"] = $box.SelectedItem
     }
+    # The swing profile sits after the four player rows.
+    $settings.profile = $grid.GetControlFromPosition(1, 8).SelectedItem
     Save-Config
     Apply-Controllers
     if ($script:saveCombo) {

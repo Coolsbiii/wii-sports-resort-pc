@@ -17,7 +17,8 @@ swings off.
 | `W` / `↑` | D-pad up | the **forward** swing — bowl, throw, shoot, golf downswing |
 | `S` / `↓` | D-pad down | the **back** swing — slice, chop, backswing |
 | `1` (tap or hold) | left face / X | shake the remote; held, it shakes steadily (pedalling, paddling) |
-| `F` / `V` (ZL / ZR) | left / right trigger | lean the remote left / right (edge, draw, twist, bank) |
+| `X` held (L) | left bumper | **soft swing** — 45 % of the power (bowling touch, gentle throws) |
+| `F` / `V` (ZL / ZR) | left / right trigger | lean the remote left / right — hold it longer to lean further |
 | `2` held + `←` / `→` | ZL + stick / D-pad | the same lean, on the chord |
 | Mouse | right stick | the pointer: menus, the sport map, archery aim |
 | `Q` | R shoulder | the runtime's own shake |
@@ -53,6 +54,26 @@ The letter keys `A` `D` `W` `S` are the Wii's D-pad; the Wii's own A button is `
 | | Skydive | mouse steers, `W` / `S` fall faster or slower, `A` / `B` the ring's direction, `1` the pose |
 | | Dogfight | mouse aims, `W` boost, `A` the cannon |
 | | Air Sports (2 players) | player 1 the pointer and the keys above; player 2 on a pad: right stick aims, right face boost, bottom face fire |
+
+## Swing profiles — per-sport tuning
+
+One press, one swing, but not the same swing for every sport. A profile sets how long a swing
+lasts, how hard it turns, how much of it is yaw against pitch, how far a lean goes and how
+long the lean takes to get there. Pick one in the launcher's **Swing profile** row (it writes
+`play/wsr-swing.ini`); `WII_RECOMP_SWING_PROFILE=<name>` overrides the file.
+
+| Profile | Length / speed | What it is for |
+| --- | --- | --- |
+| `default` | 200 ms, 900°/s, 28° lean | the all-rounder: diagonal forehand/backhand, forward and back swings |
+| `tennis` | 140 ms, 1100°/s, 20° | snappy, nearly pure yaw — table tennis, speed slice, frisbee throws |
+| `bowl` | 400 ms, 700°/s, 20° | a long forward arc — bowling, basketball shots, archery's release |
+| `golf` | 300 ms, 800°/s, 35° lean over 900 ms | a slow pitch swing and the longest lean ramp: the backswing is a hold |
+| `sword` | 220 ms, 1200°/s, 25° | the hardest diagonal — swordplay, showdown |
+| `spin` | 180 ms, 900°/s, 45° lean | a heavy roll lean — spin control, Power Cruising's twist |
+
+No profile knows which sport is on screen: it is a tuning you pick, not a switch the game
+throws. Start on `default`; if a sport feels off (a bowl that leaves the lane too fast, a
+swing that reads as a chop), try the profile named for it.
 
 ## Which button is which sport
 

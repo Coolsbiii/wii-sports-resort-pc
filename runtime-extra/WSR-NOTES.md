@@ -35,16 +35,23 @@ Anything fixed here goes in this file: what the runtime did, what the game asked
 ## Button swings — the scheme, and what is still to measure
 
 The argument for buttons over motion is in `WSR-CONTROLS.md`, with the table for every sport
-and every event on the disc. The runtime side is `wsr_swing.c`: one block of constants at the
-top (`SWING_MS` 200, `GYRO_PEAK` 900°/s, `ACCEL_PEAK` 1.8 g, `LEAN_DEGREES` 28, `SHAKE_G` 2.5)
-and a mix table of gestures — `FORE_HAND` yaw +0.75 / pitch +0.55, `BACK_HAND` −0.75 / +0.55,
-`FORWARD` +0.12 / +1.0, `BACKWARD` +0.08 / −0.85 — armed by `BUTTON_A` / `BUTTON_RIGHT`,
-`BUTTON_B` / `BUTTON_LEFT`, `BUTTON_UP` and `BUTTON_DOWN`. `BUTTON_ONE` holds a steady shake,
-`BUTTON_TWO` with a direction leans the remote.
+and every event on the disc. The runtime side is `wsr_swing.c`:
+
+- **profiles** (`PROFILES[]`): `default`, `tennis`, `bowl`, `golf`, `sword`, `spin` — each one
+  sets the swing's length and speed, its yaw and pitch shares, the furthest a lean goes and how
+  long the lean takes to get there. Chosen by `WII_RECOMP_SWING_PROFILE` or by `profile = <name>`
+  in `wsr-swing.ini` (the working directory; the launcher writes it), `default` when neither says;
+- **power**: holding `BUTTON_CLASSIC_L` (keyboard `X`, the pad's left bumper) scales a swing to
+  45 % — the soft swing for bowling's lane and gentle throws; the lean ramps to its full angle
+  over the profile's `lean_ms`, so holding it longer leans further;
+- **gestures**: `BUTTON_A`/`BUTTON_RIGHT` the right-hand swing, `BUTTON_B`/`BUTTON_LEFT` the
+  left-hand one, `BUTTON_UP` forward, `BUTTON_DOWN` back, `BUTTON_ONE` a shake (held: steady),
+  `BUTTON_CLASSIC_ZL`/`ZR` (or `BUTTON_TWO` + a direction) a lean;
+- `WII_RECOMP_SWING=0` turns the whole thing off for A/B comparison.
 
 A real swing turns the remote sideways *and* forward, so the gesture is a diagonal mix rather
-than one axis: table tennis reads the yaw, golf and bowling the pitch arc, swordplay the
-whole arc, and one mix feeds them all.
+than one axis: table tennis reads the yaw, golf and bowling the pitch arc, swordplay the whole
+arc, and one mix feeds them all.
 
 The game's own axes for its remote (`motionplus_gyro_bytes`): `gyro[0]` pitch (the remote
 tipped forward/back), `gyro[1]` roll (twisted), `gyro[2]` yaw (turned left/right). If a sport

@@ -28,14 +28,22 @@ still open is at the end of this file.
 | `scripts/release-linux.sh`, `release-windows.ps1` | CI: publish the builds to the rolling `latest` release |
 | `.github/workflows/` | `build.yml` (build + play test + release), `saves.yml` (save tool, HD loader, launcher syntax), `ollie-watch.yml` (the 15-minute caretaker) |
 
-## Get a build
+## Get a build — five steps on your PC
 
-The `latest` release carries the ready-built builds made from the USA disc in CI:
+1. Open the **`latest`** release and download **`wii-sports-resort-pc-windows.zip`** (it is an LZMA
+   zip: use **7-Zip** or WinRAR — Windows Explorer cannot open it).
+2. Extract it anywhere outside Program Files. You get a `play\` folder with everything in it.
+3. Run **`play\Launch.bat`**. Set picture size, sound, MotionPlus (leave it on) and a swing profile
+   if you want one, then press **Play**. (`play\Play.bat` skips the launcher.)
+4. In the game: point the mouse at a sport on the island and click **A** (left mouse button). Inside a
+   sport, **`E`/`Enter` swings right (forehand), `Backspace` swings left (backhand), `W` swings forward,
+   `S` swings back**; hold **`X`** while swinging for a soft one. There is no motion to wave — every
+   swing is a button (`runtime-extra/WSR-CONTROLS.md` has every sport, every event).
+5. Saves: the launcher's **Save data** row backs up and restores; the game's own save lives in
+   `play\saves`.
 
-- Windows: `wii-sports-resort-pc-windows.zip` (or `.001`, `.002` if split) — one **LZMA** zip: extract
-  with **7-Zip** or WinRAR (Explorer cannot read it), then run `play\Launch.bat`.
-- Linux: `wii-sports-resort-pc-linux.tar.zst` (or parts) — `tar --zstd -xf`, then `./play.sh`.
-  Needs `libvulkan1` and a Vulkan driver.
+The `latest` release also carries the ready-built Linux `tar.zst`. CI builds and play-tests every
+push; the screenshots of the last run are on the **`playtest`** release.
 
 **Build it yourself from your own disc:**
 
@@ -112,8 +120,8 @@ Licensed GPL-3.0 (see `LICENSE`). Credits in `CREDITS.md`. Not affiliated with o
 
 ## Still open
 
-- the play test's route through the island map to a match (pointer positions are being mapped from the
-  shots on the `playtest` release);
-- the reach of the simulated pointer on this game's menus;
-- a controller without a gyro: the swing is a button, the swing gesture itself is being checked;
+- the play test's route through the island map to a match (the pointer's positions on this game's
+  menus are being mapped from the shots on the `playtest` release);
+- which way each sport reads the swing's sign — a flipped forehand is one line in the mix table;
+- per-sport profiles are tuning you pick, not something the port knows from the sport on screen;
 - a ready-made RZTE01 HD texture pack (none found so far).
