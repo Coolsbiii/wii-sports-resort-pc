@@ -11,12 +11,10 @@ This port stands on other people's work:
   that flag on older pins (a no-op on main, which has it). GPL-3.0-or-later.
 - **[mario-sports-mix-native](https://github.com/SirWinstonChurchillTheFirst/mario-sports-mix-native)**
   — the reference MSM port config on the same runtime (PAL build). GPL-3.0-or-later.
-- **[Dolphin](https://dolphin-emu.org/)** — hardware behaviour reference for the runtime.
+- **[Dolphin](https://dolphin-emu.org/)** — hardware behaviour reference for the runtime,
+  including the MotionPlus simulation's behaviour.
 - **[nod](https://github.com/encounter/nod)** — reads the disc image (`nodtool`).
-- **[MSM-Deluxe-Tools](https://github.com/yoshakami/MSM-Deluxe-Tools)** by yoshakami (MIT) —
-  `n.exe` (LH decompression/recompression of the game's files) and the file-format notes for
-  the texture, font and message archives the prompts mod edits. MIT.
 - **[WiiBrew](https://wiibrew.org)**, YAGCD, Hector Martin and others — console docs.
 
-Mario Sports Mix is a trademark of Nintendo. This project is not affiliated with or
+Wii Sports Resort is a trademark of Nintendo. This project is not affiliated with or
 endorsed by Nintendo.
