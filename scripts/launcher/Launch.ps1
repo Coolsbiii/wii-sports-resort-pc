@@ -178,9 +178,11 @@ function New-Choice([string]$selected, [string[]]$options) {
   $box = New-Object System.Windows.Forms.ComboBox
   $box.DropDownStyle = 'DropDownList'
   $box.Width = 220
-  $box.SelectedIndex = 0
+  # The items go in first: setting SelectedIndex on an empty combo throws ("Value of '0'
+  # is not valid for 'SelectedIndex'") and the launcher never opens.
+  for ($i = 0; $i -lt $options.Count; $i++) { [void]$box.Items.Add($options[$i]) }
+  if ($box.Items.Count -gt 0) { $box.SelectedIndex = 0 }
   for ($i = 0; $i -lt $options.Count; $i++) {
-    [void]$box.Items.Add($options[$i])
     if ($options[$i] -eq $selected) { $box.SelectedIndex = $i }
   }
   return $box
