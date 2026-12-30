@@ -1,0 +1,72 @@
+name: Save tool test
+
+# Runs scripts/test-saves.sh against a fake play folder laid out like the runtime's saves
+# tree: the Python tool (Linux launcher) and the PowerShell tool (Windows launcher) both
+# list, back up, restore and reset fresh, and read each other's backups.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/saves.yml'
+      - 'runtime-extra/hd_textures.c'
+      - 'scripts/Saves.ps1'
+      - 'scripts/saves-cli.ps1'
+      - 'scripts/saves.py'
+      - 'scripts/test-saves.sh'
+
+permissions:
+  contents: write
+
+jobs:
+  saves:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Syntax check the launcher and the tools
+        run: |
+          bash -n scripts/launcher/launch.sh
+          python3 -m py_compile scripts/saves.py
+          cc -DHD_TEXTURES_TEST runtime-extra/hd_textures.c -o hdtest -lm
+          ./hdtest > hdhashes.txt
+          cat hdhashes.txt
+          grep -qx 44bc2cf5ad770999 hdhashes.txt
+          grep -qx ef46db3751d8e999 hdhashes.txt
+          grep -qx 'hd textures: replace ok, no-match ok' hdhashes.txt
+          pwsh -NoProfile -Command '
+            $bad = 0
+            foreach ($file in @("scripts/launcher/Launch.ps1", "scripts/Saves.ps1", "scripts/saves-cli.ps1", "scripts/setup-windows.ps1")) {
+              $tokens = $null
+              $errors = $null
+              [void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $file).Path, [ref]$tokens, [ref]$errors)
+              if ($errors -and $errors.Count -gt 0) {
+                Write-Host "PARSE FAIL $file"
+                foreach ($e in $errors) { Write-Host ("  line " + $e.Extent.StartLineNumber + ": " + $e.Message) }
+                $bad = 1
+              } else {
+                Write-Host "PARSE OK $file"
+              }
+            }
+            exit $bad
+          '
+
+      - name: Test the save tool
+        run: bash scripts/test-saves.sh 2>&1 | tee savestest.txt
+
+      - name: Publish the test output on the playtest release
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          upload() {
+            for i in 1 2 3; do
+              if gh release upload playtest "$@" --clobber; then return 0; fi
+              sleep 5
+            done
+            return 0
+          }
+          gh release view playtest >/dev/null 2>&1 || gh release create playtest --title "Play-test screenshots" --notes "Play-test shots and test outputs." || true
+          [ -f savestest.txt ] && upload savestest.txt
+          true
