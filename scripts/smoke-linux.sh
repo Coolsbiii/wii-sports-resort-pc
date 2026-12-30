@@ -33,6 +33,10 @@ export WII_RECOMP_FRAMES_UNHELD=1
 export WII_RECOMP_SHOW_AT_ONCE=1
 export WII_RECOMP_FPS_LOG=1
 export WII_RECOMP_FRAME_LOG=1
+# Every texture the game decodes is written as a PPM here, so an HD pack can be built from
+# the game's own pixels (scripts/make-hd-pack.py, run by the workflow after the smoke).
+export WII_RECOMP_TEXTURE_DUMP="$HERE/smoke/textures-dump"
+rm -rf "$WII_RECOMP_TEXTURE_DUMP"; mkdir -p "$WII_RECOMP_TEXTURE_DUMP"
 PIPE_PATH="$HERE/smoke/control"
 export WII_RECOMP_CONTROL="$PIPE_PATH"
 

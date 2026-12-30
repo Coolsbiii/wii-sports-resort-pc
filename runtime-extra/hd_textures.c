@@ -363,16 +363,51 @@ static uint8_t *dds_decode(const uint8_t *data, size_t size, int *out_w, int *ou
   return rgba;
 }
 
+// WII_RECOMP_TEXTURE_DUMP=<folder>: writes each decoded texture there as a PPM named the
+// way the loader reads a replacement (tex1_<W>x<H>_<hash>.ppm), so an HD pack can be made
+// from the game's own pixels. scripts/make-hd-pack.py upscales them and names the PNGs.
+// Bounded: at most 4000 files and 512 MB written, so a long run can't fill the disk.
+static void dump_texture(uint32_t width, uint32_t height, int format, uint64_t hash, const uint8_t *rgba) {
+  static int on = -1;
+  static unsigned dumped;
+  static uint64_t budget;
+  if (on < 0) {
+    on = getenv("WII_RECOMP_TEXTURE_DUMP") != 0;
+    budget = 512ull << 20;
+  }
+  if (!on || !rgba || dumped >= 4000 || width < 1 || height < 1 || width > 2048 || height > 2048) return;
+  size_t pixels = (size_t)width * height, bytes = pixels * 3;
+  if (bytes > budget) return;
+  uint8_t *rgb = malloc(bytes);
+  if (!rgb) return;
+  for (size_t i = 0; i < pixels; i++) {
+    rgb[i * 3] = rgba[i * 4];
+    rgb[i * 3 + 1] = rgba[i * 4 + 1];
+    rgb[i * 3 + 2] = rgba[i * 4 + 2];
+  }
+  char path[512];
+  snprintf(path, sizeof path, "%s/tex1_%ux%u_%016llx_%d.ppm", getenv("WII_RECOMP_TEXTURE_DUMP"), width, height, (unsigned long long)hash, format);
+  FILE *file = fopen(path, "wb");
+  if (file) {
+    if (fprintf(file, "P6\n%u %u\n255\n", width, height) > 0 && fwrite(rgb, 1, bytes, file) == bytes) {
+      dumped++;
+      budget -= bytes;
+    }
+    fclose(file);
+  }
+  free(rgb);
+}
+
 HdTexture hd_texture_apply(uint32_t width, uint32_t height, uint32_t levels, int format, uint8_t *rgba,
                            const uint8_t *raw, uint32_t raw_bytes) {
   (void)levels;
-  (void)rgba;
   HdTexture none = {0, 0, 0, 0};
   start_once();
   uint32_t span = level0_bytes(format, width, height);
   if (!span || span > raw_bytes) span = raw_bytes;
   uint64_t hash = hd_texture_hash(raw, span);
   log_seen(width, height, format, hash);
+  dump_texture(width, height, format, hash, rgba);
   if (!file_count) return none;
   for (int i = 0; i < file_count; i++) {
     if (files[i].width != width || files[i].height != height || files[i].hash != hash) continue;
