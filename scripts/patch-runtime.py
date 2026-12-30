@@ -271,6 +271,24 @@ WIN_LOOP_FIX = ('  int title_shown = -1;\n'
                 '  }')
 
 
+ANISO_ANCHOR = ('  if (sampling->anisotropy && vk.max_anisotropy > 1 && !nearest_only) {\n'
+                '    float wanted = (float)(1 << sampling->anisotropy);\n'
+                '    info.anisotropyEnable = VK_TRUE;\n'
+                '    info.maxAnisotropy = wanted < vk.max_anisotropy ? wanted : vk.max_anisotropy;\n'
+                '  }')
+ANISO_FIX = ('  // The Wii\'s chip tops out at 4x anisotropy; a PC does 16x. Every linearly filtered\n'
+             '  // texture gets the device\'s full anisotropy, whatever the game asked for.\n'
+             '  // WII_RECOMP_ANISO=off goes back to the game\'s own setting.\n'
+             '  const char *aniso_asked = getenv("WII_RECOMP_ANISO");\n'
+             '  int aniso_free = !(aniso_asked && !strcmp(aniso_asked, "off"));\n'
+             '  if (!nearest_only && vk.max_anisotropy > 1 &&\n'
+             '      (aniso_free ? (sampling->magnify_linear && sampling->minify_linear) : sampling->anisotropy)) {\n'
+             '    float wanted = aniso_free ? vk.max_anisotropy : (float)(1 << sampling->anisotropy);\n'
+             '    info.anisotropyEnable = VK_TRUE;\n'
+             '    info.maxAnisotropy = wanted < vk.max_anisotropy ? wanted : vk.max_anisotropy;\n'
+             '  }')
+
+
 def patch(runtime_dir):
     notes = []
     path = Path(runtime_dir) / "recomp/translate/build_file.py"
@@ -382,6 +400,16 @@ def patch(runtime_dir):
             text = text.replace(anchor, fix, 1)
         win.write_text(text)
         notes.append("patched window.c frame-rate readout")
+    vkpipe = Path(runtime_dir) / "recomp/runtime/gx_vulkan_pipeline.c"
+    text = vkpipe.read_text()
+    if "WII_RECOMP_ANISO" in text:
+        notes.append("already patched gx_vulkan_pipeline.c anisotropy")
+    elif ANISO_ANCHOR not in text:
+        raise SystemExit(f"patch-runtime: gx_vulkan_pipeline.c anchor missing in {vkpipe} (runtime checkout changed?)")
+    else:
+        vkpipe.write_text(text.replace(ANISO_ANCHOR, ANISO_FIX, 1))
+        notes.append("patched gx_vulkan_pipeline.c anisotropy (full 16x on filtered textures)")
+
     return "; ".join(notes)
 
 
