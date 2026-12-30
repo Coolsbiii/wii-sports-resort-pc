@@ -1,14 +1,14 @@
-// HD texture replacement for Mario Sports Mix.
+// HD texture replacement for Wii Sports Resort.
 //
 // A pack lives in mods/textures beside the game (or wherever WII_RECOMP_HD_TEXTURES
 // points): PNG or DDS files named the way Dolphin's texture packs name them,
 //   tex1_<width>x<height>[_m]_<hash>[_<palette hash>][_<format>].png|.dds
-// in any folder under it, so the archive.org RMKE01 pack keeps its own layout (its files
-// are DDS under RMKE01/). The hash is XXH64 of the texture's stored level-0 bytes (seed
-// 0), the same hash Dolphin writes in its names, so a Dolphin pack matches without
-// renaming. A replacement may be bigger than the Wii texture: the draw then uses its size,
-// keeping the picture sharp at 3x or 4x. A texture with no matching file keeps the game's
-// own pixels.
+// in any folder under it, so a pack keeps its own folder layout (Dolphin's packs put
+// their files under a folder named for the disc, e.g. RZTE01/). The hash is XXH64 of the
+// texture's stored level-0 bytes (seed 0), the same hash Dolphin writes in its names, so a
+// Dolphin pack matches without renaming. A replacement may be bigger than the Wii texture:
+// the draw then uses its size, keeping the picture sharp at 2x or 4x. A texture with no
+// matching file keeps the game's own pixels.
 //
 // DDS: DXT1, DXT3, DXT5 (BC1/BC2/BC3, including the DX10 header) and uncompressed 32-bit.
 // WII_RECOMP_TEXTURE_LOG=1 prints each replacement once, and each texture the game draws
@@ -456,7 +456,7 @@ int main(void) {
   char folder[] = "/tmp/hdtest-XXXXXX";
   if (!mkdtemp(folder)) { printf("hd textures: replace FAIL, no temp folder\n"); return 1; }
   char pack[512];
-  snprintf(pack, sizeof pack, "%s/RMKE01", folder);
+  snprintf(pack, sizeof pack, "%s/RZTE01", folder);
   mkdir(pack, 0755);
   char path[600];
   snprintf(path, sizeof path, "%s/tex1_4x4_%016llx_6.dds", pack, (unsigned long long)hash);
