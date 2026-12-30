@@ -8,7 +8,8 @@
 //   D-pad up                 the forward swing (topspin, bowl, throw, shoot, golf downswing)
 //   D-pad down               the back swing (slice, chop, golf backswing)
 //   1 held                   a steady shake — pedalling a bike, paddling, "shake it" prompts
-//   2 held + a direction     lean the remote that way: wakeboard edge, archery draw,
+//   ZL / ZR (F and V)        lean the remote left / right
+//   2 held + a direction     the same lean, on the chord: wakeboard edge, archery draw,
 //                            Power Cruising twist, Island Flyover bank
 //
 // A real swing is never a single axis: it turns the remote sideways and forward together,
@@ -100,12 +101,17 @@ void wsr_swing_apply(int player, PlayerState *out, uint64_t now) {
     b->until = 0;
   }
 
-  // 2 + a direction leans the remote, which is how the games that want the remote held
-  // over see a golf backswing, an archery draw, a wakeboard edge or a scooter's twist.
+  // Leaning the remote is how the games that want it held over see a golf backswing, an
+  // archery draw, a wakeboard edge or a scooter's twist. Three ways in, so a keyboard, a
+  // pad and a controller with triggers all reach it without a two-key chord:
+  //   ZL / ZR (keys Z and V, a pad's left and right triggers)  lean left / right
+  //   2 held + a direction                                      the original chord
   // Nothing is remembered here: out is a fresh copy of the player's report each snapshot,
   // so letting go puts the gravity back at rest.
   int lean = 0;
-  if (out->buttons & BUTTON_TWO) {
+  if (out->buttons & BUTTON_CLASSIC_ZL) lean = -1;
+  else if (out->buttons & BUTTON_CLASSIC_ZR) lean = 1;
+  else if (out->buttons & BUTTON_TWO) {
     if (out->buttons & BUTTON_RIGHT) lean = 1;
     else if (out->buttons & BUTTON_LEFT) lean = -1;
   }

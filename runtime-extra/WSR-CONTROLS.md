@@ -17,7 +17,8 @@ swings off.
 | `W` / `↑` | D-pad up | the **forward** swing — bowl, throw, shoot, golf downswing |
 | `S` / `↓` | D-pad down | the **back** swing — slice, chop, backswing |
 | `1` (tap or hold) | left face / X | shake the remote; held, it shakes steadily (pedalling, paddling) |
-| `2` held + `←` / `→` | ZL + stick / D-pad | lean the remote that way (edge, draw, twist, bank) |
+| `F` / `V` (ZL / ZR) | left / right trigger | lean the remote left / right (edge, draw, twist, bank) |
+| `2` held + `←` / `→` | ZL + stick / D-pad | the same lean, on the chord |
 | Mouse | right stick | the pointer: menus, the sport map, archery aim |
 | `Q` | R shoulder | the runtime's own shake |
 | `Space` | — | Balance Board step |
@@ -56,8 +57,9 @@ The letter keys `A` `D` `W` `S` are the Wii's D-pad; the Wii's own A button is `
 ## Which button is which sport
 
 One rule underneath: **`A` swings right, `B` swings left, `W` swings forward, `S` swings
-back**, and `2` + a direction leans the remote. Whatever a sport reads — yaw for a tennis
-hit, pitch for the bowl, the whole arc for a sword slash — the diagonal swing feeds it.
+back**, and `F` / `V` (or `2` + a direction) leans the remote. Whatever a sport reads — yaw
+for a tennis hit, pitch for the bowl, the whole arc for a sword slash — the diagonal swing
+feeds it.
 
 The axes and signs are tuned against the CI play test. If a sport turns out to read the other
 way round (a forehand the game calls a backhand), it is one sign in `wsr_swing.c`'s mix

@@ -83,7 +83,8 @@ the per-sport table.
 | `↓` / `S` (D-pad down) | **Back swing** — slice, chop, backswing |
 | `←` `→` / `A` `D` (D-pad) | The same left / right swings |
 | `1` (tap or hold) | Shake the remote; held, a steady shake (pedalling, paddling) |
-| `2` held + a direction | Lean the remote (edge, bow draw, twist, bank) |
+| `F` / `V` | Lean the remote left / right (edge, bow draw, twist, bank) |
+| `2` held + a direction | The same lean, on the chord |
 | `Q` | The runtime's shake key |
 | Mouse | Pointer: menus, the sport map, aim |
 | `=` / `-`, `H`, `Space` | + / −, Home, Balance Board |
