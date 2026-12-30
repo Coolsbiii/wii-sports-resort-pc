@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
 # Play test: boots the built game under Xvfb with the software Vulkan driver (lavapipe),
-# asks the runtime's control pipe for screenshots, converts them to PNG and keeps the log.
-# The runtime recreates its control pipe itself (unlink + mkfifo), so the writer connects
-# only after the game has made it — a pipe opened before that writes into a dead inode.
+# drives it on the runtime's control pipe like a person (A taps, the pointer, a swing) and
+# photographs every gate. The runtime recreates its pipe itself (unlink + mkfifo), so the
+# writer connects only after the pipe appears.
 #
-# v1 is the boot reconnaissance: power-on → strap/save screens → the MotionPlus notice →
-# the title. It taps A every few seconds and photographs what is on screen.
+# v2 — boot, then a pointer sweep of the sport-select map, then a swing.
 set -uo pipefail
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -35,7 +34,7 @@ export WII_RECOMP_FRAME_LOG=1
 PIPE_PATH="$HERE/smoke/control"
 export WII_RECOMP_CONTROL="$PIPE_PATH"
 
-CAP=${SMOKE_CAP:-600}
+CAP=${SMOKE_CAP:-1500}
 timeout -k 10 "${CAP}s" bash -c 'cd play && exec ./wii-recomp "games/'"$ID"'.wrd"' > smoke/run.log 2>&1 &
 GAME_PID=$!
 
@@ -50,18 +49,50 @@ route() { echo "$(date +%s) $*" >> smoke/route.txt; }
   for i in $(seq 1 120); do [ -p "$PIPE_PATH" ] && break; sleep 1; done
   exec 9>"$PIPE_PATH"
   route "pipe open"
-  # One shot a few seconds in, before any key: the strap / safety screen.
+  n=1
+  shot() { printf 'shot %s/smoke/shot-%02d.ppm\n' "$HERE" "$n" >&9; route "shot $n ($1)"; n=$((n + 1)); }
+  key() { echo "press $1" >&9; route "press $1"; sleep 4; }
+
+  # 1. Boot: strap notice, the MotionPlus screen, the save prompt, the title. A goes on.
   sleep 12
-  echo "shot $HERE/smoke/shot-01.ppm" >&9; route "shot 01 boot"
-  n=2
-  # Tap A every 6 s for up to 50 taps: each tap is photographed. Solutions that ask for
-  # something other than A (the MotionPlus attach notice) stay on screen and get a shot too.
-  for step in $(seq 1 50); do
-    sleep 5
-    echo "press a" >&9; route "press a ($step)"
+  shot boot
+  for step in $(seq 1 12); do key a; if [ $((step % 3)) -eq 0 ]; then shot "boot+$step"; fi; done
+  shot after-boot
+
+  # 2. The island map: the pointer picks a sport. Sweep it in a grid, clicking A at each
+  #    spot, and photograph what each click opens.
+  for gy in 0.30 0.00 -0.30; do
+    for gx in -0.55 0.00 0.55; do
+      echo "pointer $gx $gy" >&9
+      route "pointer $gx $gy"
+      sleep 3
+      echo "press a" >&9
+      route "pointer-press a"
+      sleep 5
+      shot "sweep $gx $gy"
+      echo "press b" >&9
+      route "press b (back)"
+      sleep 4
+    done
+  done
+
+  # 3. Whatever a click opened: go on through it, then swing. Each swing turns the remote
+  #    about a different axis (degrees a second: x = pitch, y = yaw, z = roll) so the run
+  #    shows which way the game reads a swing through its MotionPlus.
+  for step in $(seq 1 8); do key a; shot "into-sport+$step"; done
+  axes=("0 0 900" "-900 0 0" "0 900 0" "0 0 -900" "900 0 0" "0 -900 0")
+  for swing in 1 2 3 4 5 6; do
+    axis=${axes[$((swing - 1))]}
+    echo "gyro $axis" >&9
+    echo "accel 0 1.4 0.4" >&9
+    route "swing $swing (gyro $axis + accel)"
+    sleep 1
+    echo "gyro 0 0 0" >&9
+    echo "accel 0 0 1" >&9
+    sleep 2
+    echo "press a" >&9
     sleep 3
-    printf 'shot %s/smoke/shot-%02d.ppm\n' "$HERE" "$n" >&9; route "shot $n"
-    n=$((n + 1))
+    shot "swing-$swing"
   done
   echo "power" >&9; route "power"
 ) &
@@ -73,7 +104,7 @@ kill "$GAME_PID" 2>/dev/null || true
 wait "$GAME_PID" || true
 
 echo "--- run log highlights:"
-grep -aE "drive:|title |running from|vi:|panic|fatal|crash|stop:|motionplus|MotionPlus|controllers" smoke/run.log | head -40 || true
+grep -aE "drive:|title |running from|vi:|panic|fatal|crash|stop:|motionplus|MotionPlus|controllers|gap:" smoke/run.log | head -40 || true
 echo "--- last lines:"
 tail -n 8 smoke/run.log || true
 for ppm in smoke/shot-*.ppm; do

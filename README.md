@@ -8,8 +8,10 @@ Sourced disc: **RZTE01 — USA (NTSC-U), 60 Hz, Rev 1**, built at **2× Wii reso
 scaled to the window). Every sport needs a Wii MotionPlus, which the runtime simulates; Power Cruising
 also wants a Nunchuk plugged into the remote.
 
-**Status: work in progress.** The build and the boot play test are the first gate (see `ollie/job-wsr.md`
-in the project for the running checklist).
+**Status: work in progress.** The first gate is the build and the boot play test: CI sources the USA disc,
+builds Linux and Windows, and photographs the boot on a headless run (the screenshots land on the
+`playtest` release). What is proven so far is written in the CI run; what is still open is listed at the
+end of it.
 
 ## What's in here
 
