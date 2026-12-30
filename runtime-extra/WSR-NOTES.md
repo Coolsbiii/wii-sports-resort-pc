@@ -31,6 +31,28 @@ Upstream's own note on the PR: *"Not run yet. A game that uses MotionPlus … su
 
 Anything fixed here goes in this file: what the runtime did, what the game asked for, what changed.
 
+## The disc, and the fallback
+
+The USA Rev 1 copy is a **scrubbed** WBFS: `sys/main.dol` extracts clean, `files/banner.tpl` fails
+nodtool's H0 check. The `extract_disc.py` patch tells the build to carry on without the check.
+
+If a run shows the game not getting past a screen because a file will not load, the data region of
+that image is the suspect. The fallback is the **PAL** copy (RZTP01, 50 Hz), a raw WBFS in item
+`wii-sports-resort-eur-en-fr-de-es-it`:
+
+```
+"id": "RZTP01", "region": "PAL (50 Hz)", "revision": 0,
+"disc": {
+  "source": "https://archive.org/download/wii-sports-resort-eur-en-fr-de-es-it/Wii%20Sports%20Resort%20%28EUR%29%20%28En%2CFr%2CDe%2CEs%2CIt%29.wbfs",
+  "page": "https://archive.org/details/wii-sports-resort-eur-en-fr-de-es-it",
+  "size": 880803840,
+  "sha1": "cc05eae404cdca4ece8a3e6c708dcecbab7d9bb4"
+}
+```
+
+Remember: a PAL disc runs at 50 Hz, and the launcher/pictures mention the USA disc — say so in the
+README if the fallback sticks.
+
 ## The control pipe, as the pinned commit has it (`recomp/README.md`)
 
 `WII_RECOMP_CONTROL=<fifo>`, one command per line. Used by `scripts/smoke-linux.sh`.
