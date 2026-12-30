@@ -1,0 +1,264 @@
+#!/usr/bin/env bash
+# Mario Sports Mix launcher: a small settings menu, then the game with those settings.
+#
+#   play/launch.sh
+#
+# The settings live in launcher.ini beside this script; the controller attachments are
+# written into controllers.ini, so nothing is hand-edited. The defaults are what the port
+# does without a launcher: 3x (how the build was made), windowed, sound on, a Nunchuk on
+# every remote.
+set -uo pipefail
+
+PLAY=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+cd "$PLAY"
+CONFIG="$PLAY/launcher.ini"
+CONTROLLERS="$PLAY/controllers.ini"
+
+PICTURE=3/1
+FULLSCREEN=no
+SOUND=yes
+SAVE_CHOICE=current
+ATTACH=(nunchuk nunchuk nunchuk nunchuk)  # players 1 to 4
+
+trim() { local s=$1; s=${s#"${s%%[![:space:]]*}"}; s=${s%"${s##*[![:space:]]}"}; printf '%s' "$s"; }
+
+valid_picture() { case "$1" in 1|2|5/2|3/1|4) return 0 ;; esac; return 1; }
+valid_yes_no() { [ "$1" = yes ] || [ "$1" = no ]; }
+valid_attachment() { case "$1" in none|nunchuk|classic) return 0 ;; esac; return 1; }
+
+# The labels the menu shows for each picture size: a scale the runtime accepts, from 1
+# (the Wii's own) to 4, or a fraction such as 5/2 (gx_draw.c's WII_RECOMP_SCALE).
+PICTURE_VALUES=(1 2 5/2 3/1 4)
+PICTURE_NAMES=('Wii native (1x)' '2x' '2.5x' '3x (as built)' '4x (sharpest)')
+ATTACHMENTS=(none nunchuk classic)
+
+picture_name() {
+  local i
+  for i in "${!PICTURE_VALUES[@]}"; do
+    [ "${PICTURE_VALUES[$i]}" = "$1" ] && { printf '%s' "${PICTURE_NAMES[$i]}"; return 0; }
+  done
+  printf '%s' "$1"
+}
+
+load_config() {
+  [ -f "$CONFIG" ] || return 0
+  local key value
+  while IFS='=' read -r key value || [ -n "$key" ]; do
+    key=$(trim "${key%%#*}")
+    value=$(trim "${value%%#*}")
+    case "$key" in
+      picture)    valid_picture "$value" && PICTURE=$value ;;
+      fullscreen) valid_yes_no "$value" && FULLSCREEN=$value ;;
+      sound)      valid_yes_no "$value" && SOUND=$value ;;
+      player1)    valid_attachment "$value" && ATTACH[0]=$value ;;
+      player2)    valid_attachment "$value" && ATTACH[1]=$value ;;
+      player3)    valid_attachment "$value" && ATTACH[2]=$value ;;
+      player4)    valid_attachment "$value" && ATTACH[3]=$value ;;
+    esac
+  done < "$CONFIG"
+}
+
+save_config() {
+  local tmp="$CONFIG.tmp" p
+  {
+    echo "# Mario Sports Mix launcher settings. Delete this file to go back to the defaults."
+    echo "# picture is a scale from 1 (the Wii's own) to 4: 1, 2, 5/2 or 3/1 (how this build was made)."
+    echo "picture = $PICTURE"
+    echo "fullscreen = $FULLSCREEN"
+    echo "sound = $SOUND"
+    for p in 0 1 2 3; do echo "player$((p + 1)) = ${ATTACH[$p]}"; done
+  } > "$tmp" && mv "$tmp" "$CONFIG"
+}
+
+# Sets one key in a section of the runtime's controllers.ini. The file the game writes has
+# every setting commented out at its default, so a commented line is the one to fill in;
+# everything else (key bindings, the other players) is left exactly as it is. The runtime
+# names the line and stops on a line it can't read, which is why the value is checked here.
+set_key() {  # set_key <file> <section> <key> <value>
+  local file=$1 section=$2 key=$3 value=$4 tmp="$1.tmp"
+  awk -v bracket="[$section]" -v key="$key" -v value="$value" '
+    function trim(text) { gsub(/^[ \t]+|[ \t]+$/, "", text); return text }
+    BEGIN { inside = 0; done = 0 }
+    {
+      if (trim($0) ~ /^\[/) {
+        if (inside && !done) { print key " = " value; done = 1 }
+        inside = (trim($0) == bracket)
+        print
+        next
+      }
+      if (inside && !done && $0 ~ "^[ \t]*#?[ \t]*" key "[ \t]*=") { print key " = " value; done = 1; next }
+      print
+    }
+    END {
+      if (inside && !done) { print key " = " value; done = 1 }
+      if (!done) { print ""; print bracket; print key " = " value }
+    }
+  ' "$file" > "$tmp" && mv "$tmp" "$file"
+}
+
+apply_controllers() {
+  [ -f "$CONTROLLERS" ] || : > "$CONTROLLERS"
+  local p
+  for p in 0 1 2 3; do
+    set_key "$CONTROLLERS" "player$((p + 1))" attachment "${ATTACH[$p]}"
+  done
+}
+
+pick() {  # pick <title> <option>...: leaves the 1-based choice in REPLY
+  local title=$1
+  shift
+  local options=("$@") number i
+  while true; do
+    echo
+    echo "$title"
+    for i in "${!options[@]}"; do printf '  %d) %s\n' $((i + 1)) "${options[$i]}"; done
+    printf 'Choose 1-%d: ' "${#options[@]}"
+    IFS= read -r number || { echo; return 1; }
+    if [[ "$number" =~ ^[0-9]+$ ]] && ((number >= 1 && number <= ${#options[@]})); then
+      REPLY=$number
+      return 0
+    fi
+    echo "  That isn't one of the numbers."
+  done
+}
+
+change_attachment() {  # change_attachment <player index, 0 to 3>
+  local index=$1
+  pick "Player $((index + 1))'s remote" "${ATTACHMENTS[@]}" && ATTACH[$index]=${ATTACHMENTS[$((REPLY - 1))]}
+}
+
+# The save tool (saves.py beside this script): lists, backs up, restores and prepares the
+# game's saves. Restoring or starting fresh always backs up the current save first.
+saves_tool() {  # saves_tool <args...>
+  if [ -f "$PLAY/saves.py" ] && command -v python3 >/dev/null 2>&1; then
+    python3 "$PLAY/saves.py" --play "$PLAY" "$@"
+  else
+    echo "  The save tool (saves.py and python3) isn't in this folder."
+    return 1
+  fi
+}
+
+saves_menu() {
+  local answer id
+  while true; do
+    echo
+    echo "Save data (this run starts from: $SAVE_CHOICE)"
+    echo " 1) Show the saves and backups"
+    echo " 2) Back up the save now"
+    echo " 3) Restore a backup now"
+    echo " 4) Start from a fresh Wii save (backs up the current save first)"
+    echo " 5) Start from a backup (backs up the current save first)"
+    echo " 6) Start from the current save"
+    echo " b) Back"
+    printf 'Choose: '
+    IFS= read -r answer || return 0
+    case "$answer" in
+      1) saves_tool list ;;
+      2) saves_tool backup manual ;;
+      3) saves_tool list
+         printf 'Backup id to restore: '
+         IFS= read -r id || continue
+         [ -n "$id" ] && saves_tool restore "$id" ;;
+      4) SAVE_CHOICE=fresh; echo "  The next Play starts with a fresh Wii save." ;;
+      5) saves_tool list
+         printf 'Backup id to start from: '
+         IFS= read -r id || continue
+         [ -n "$id" ] && SAVE_CHOICE="backup:$id" && echo "  The next Play starts from $id." ;;
+      6) SAVE_CHOICE=current; echo "  The next Play keeps the current save." ;;
+      b|B|'') return 0 ;;
+      *) echo "  b to go back, or a number from 1 to 6." ;;
+    esac
+  done
+}
+
+controls_text() {
+  cat <<'EOF'
+Keyboard and mouse
+  Mouse                    Pointer / aim
+  Left click or E/Enter    A: confirm, pass, shoot
+  Right click or Backspace B: cancel, back
+  W A S D or arrows        Move
+  Q                        Shake the remote: super shot, recover balance
+  1 / 2                    Buttons 1 and 2
+  = / -                    Plus / minus
+  H                        Home
+  C / Z                    Nunchuk C / Z
+  X, C, Z, V               Classic Controller L, R, ZL, ZR
+  F2 / F3                  Next attachment / MotionPlus
+  Space                    Balance Board
+  F11 or Alt+Enter         Full screen
+
+Controller
+  Left stick               Move
+  Right stick              Pointer (click the right stick to recenter)
+  Right face button        A (Xbox B, PS circle, Switch A): confirm, pass, shoot
+  Bottom face or ZR        B (Xbox A, PS cross, Switch B): cancel, back
+  R shoulder               Shake the remote: super shot, recover balance
+  Left / top face          Buttons 1 / 2 (Xbox X / Y, PS square / triangle)
+  L shoulder / ZL          Nunchuk C / Z
+  D-pad                    D-pad
+  Start / Back             Plus / minus
+  Guide / Home             Home
+EOF
+}
+
+menu() {
+  while true; do
+    echo
+    echo "Mario Sports Mix"
+    echo " 1) Picture size       $(picture_name "$PICTURE")"
+    echo " 2) Start fullscreen   $FULLSCREEN"
+    echo " 3) Sound              $SOUND"
+    echo " 4) Player 1's remote  ${ATTACH[0]}"
+    echo " 5) Player 2's remote  ${ATTACH[1]}"
+    echo " 6) Player 3's remote  ${ATTACH[2]}"
+    echo " 7) Player 4's remote  ${ATTACH[3]}"
+    echo " 8) Save data          start from: $SAVE_CHOICE"
+    echo " 9) Controls           keyboard, mouse and controller bindings"
+    echo " p) Play"
+    echo " q) Quit"
+    printf 'Choose: '
+    local answer
+    IFS= read -r answer || answer=q
+    case "$answer" in
+      1) pick 'Picture size' "${PICTURE_NAMES[@]}" && PICTURE=${PICTURE_VALUES[$((REPLY - 1))]} ;;
+      2) if [ "$FULLSCREEN" = yes ]; then FULLSCREEN=no; else FULLSCREEN=yes; fi ;;
+      3) if [ "$SOUND" = yes ]; then SOUND=no; else SOUND=yes; fi ;;
+      4|5|6|7) change_attachment $((answer - 4)) ;;
+      8) saves_menu ;;
+      9) echo; controls_text; printf 'Press Enter to go back: '; read -r _ || true ;;
+      p|P|'') return 0 ;;
+      q|Q) exit 0 ;;
+      *) echo "  p to play, q to quit, or a number from 1 to 9." ;;
+    esac
+  done
+}
+
+load_config
+menu
+save_config
+apply_controllers
+
+# Restore the chosen backup or start fresh if the menu asked for it; this backs up and
+# checks the current save first and stops the launch if that fails.
+if [ "$SAVE_CHOICE" != current ]; then
+  if [ -f "$PLAY/saves.py" ] && command -v python3 >/dev/null 2>&1; then
+    python3 "$PLAY/saves.py" --play "$PLAY" prepare "$SAVE_CHOICE" || { echo "Couldn't prepare the save; not starting."; exit 1; }
+  else
+    echo "Couldn't prepare the save: saves.py or python3 is missing."; exit 1
+  fi
+fi
+
+GAME=$(ls "$PLAY"/games/*.wrd 2>/dev/null | head -1 || true)
+[ -n "$GAME" ] || { echo "No game image in $PLAY/games: build it first with scripts/setup-linux.sh"; exit 1; }
+
+# The runtime's switches. WII_RECOMP_SCALE picks the picture's size; WII_RECOMP_FULLSCREEN
+# any value but 0 starts full screen; WII_RECOMP_MUTE is read as "set at all", so it is
+# only exported when the sound is off.
+export WII_RECOMP_SCALE="$PICTURE"
+[ "$FULLSCREEN" = yes ] && export WII_RECOMP_FULLSCREEN=1
+[ "$SOUND" = no ] && export WII_RECOMP_MUTE=1
+export LD_LIBRARY_PATH="$PLAY/lib:${LD_LIBRARY_PATH:-}"
+
+echo "Starting Mario Sports Mix: $(picture_name "$PICTURE"), fullscreen $FULLSCREEN, sound $SOUND."
+exec ./wii-recomp "games/$(basename "$GAME")" "$@"

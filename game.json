@@ -1,0 +1,18 @@
+{
+  "id": "RZTE01",
+  "title": "Wii Sports Resort",
+  "region": "USA (NTSC-U, 60 Hz)",
+  "revision": 1,
+  "fifo_breakpoints": false,
+  "scale": "2/1",
+  "runtime": {
+    "repository": "https://github.com/Zontex/wii-recomp.git",
+    "commit": "b4ffa87a4efb188340b9a4d87008ef670b576adc"
+  },
+  "disc": {
+    "source": "https://archive.org/download/wii-sports-resort-usa-en-fr-es-rev-1.-7z/Wii%20Sports%20Resort%20%28USA%29%20%28En%2CFr%2CEs%29%20%28Rev%201%29.7z",
+    "page": "https://archive.org/details/wii-sports-resort-usa-en-fr-es-rev-1.-7z",
+    "size": 724528945,
+    "sha1": "5d237072cf5486b9595f282f386d4debc4b046f3"
+  }
+}

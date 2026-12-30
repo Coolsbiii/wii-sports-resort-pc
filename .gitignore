@@ -1,0 +1,15 @@
+# build products — everything a game run or translation makes
+/build/
+/play/
+/dist/
+/smoke/
+/disc/
+/extracted/
+/games/
+/watch-status/
+*.wrd
+control
+
+# editor / OS noise
+.vscode/
+.DS_Store

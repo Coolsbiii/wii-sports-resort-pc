@@ -1,0 +1,53 @@
+name: Ollie watch
+
+# Every 15 minutes the bench checks itself: where the last build/play-test run is,
+# whether a run died before getting a runner (re-dispatched), and when a run
+# finishes, what the play-test log, screenshots and latest release say.
+# The rolling issue "Ollie watch" holds the picture; a comment lands only when the
+# run state changes. The same text is published to the `watch` release as
+# status.md / status.json for anything that cannot read issues.
+#
+# Scheduled runs are best-effort: GitHub may start one a few minutes late and
+# stops schedules after 60 days without repo activity (the issue updates count).
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/ollie-watch.yml"
+      - "scripts/ollie-watch.py"
+
+permissions:
+  actions: write   # dispatch a fresh run when one died before getting a runner
+  contents: write  # publish status.md / status.json to the `watch` release
+  issues: write    # the rolling "Ollie watch" issue and its comments
+
+concurrency:
+  group: ollie-watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    name: Check the build and play test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Watch the build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: python3 scripts/ollie-watch.py
+
+      - name: Publish the status files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          gh release view watch >/dev/null 2>&1 || gh release create watch \
+            --title "Ollie watch status" \
+            --notes "Rolling status written by .github/workflows/ollie-watch.yml every 15 minutes. status.md is the latest picture; status.json is the same in machine form."
+          gh release upload watch watch-status/status.md watch-status/status.json --clobber
