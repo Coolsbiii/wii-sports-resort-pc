@@ -56,17 +56,19 @@ route() { echo "$(date +%s) $*" >> smoke/route.txt; }
   key() { echo "press $1" >&9; route "press $1"; sleep "${2:-4}"; }
 
   # 1. Boot: the strap notice, the MotionPlus notice, the save prompt. Three taps, then
-  #    sit through the title's skydive (lavapipe runs the game in slow motion, so the
-  #    movie takes minutes of real time) without pressing anything that would restart it.
+  #    watch the title's opening skydive without pressing anything — under lavapipe the
+  #    film runs for minutes of real time, so a picture every 30 s shows where it ends.
   sleep 12
   shot boot
   for step in 1 2 3; do key a 6; done
   shot "title"
-  sleep 150
-  shot "after-skydive"
+  for tick in $(seq 1 12); do
+    sleep 30
+    shot "watch-$tick"
+  done
   key a 6
   shot "map"
-  sleep 20
+  sleep 10
   shot "map-idle"
 
   # 2. The island map: the pointer picks a sport. Sweep it, click A at each spot, and
