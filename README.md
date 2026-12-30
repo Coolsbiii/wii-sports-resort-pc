@@ -1,17 +1,16 @@
 # Wii Sports Resort — native PC port
 
-Wii Sports Resort (Wii, 2009) running as a native program on Windows and Linux. The game's PowerPC
+Wii Sports Resort (Wii, 2010) running as a native program on Windows and Linux. The game's PowerPC
 code is translated to C and compiled for your PC ([wii-recomp](https://github.com/Zontex/wii-recomp)),
 so there is no emulator and no interpreter at run time.
 
 Sourced disc: **RZTE01 — USA (NTSC-U), 60 Hz, Rev 1**, built at **2× Wii resolution** (1280×960,
-scaled to the window). Every sport needs a Wii MotionPlus, which the runtime simulates; Power Cruising
-also wants a Nunchuk plugged into the remote.
+scaled to the window). Every sport in the game needs a **Wii MotionPlus**, which the runtime simulates;
+Power Cruising also wants a **Nunchuk** plugged into the remote.
 
-**Status: work in progress.** The first gate is the build and the boot play test: CI sources the USA disc,
-builds Linux and Windows, and photographs the boot on a headless run (the screenshots land on the
-`playtest` release). What is proven so far is written in the CI run; what is still open is listed at the
-end of it.
+**Status: work in progress.** CI sources the USA disc, builds Linux and Windows, and photographs the
+headless play test (the shots land on the `playtest` release). What is proven is in the CI run; what is
+still open is at the end of this file.
 
 ## What's in here
 
@@ -20,20 +19,23 @@ end of it.
 | `game.json` | Port config: game id, scale, pinned runtime commit, the sourced disc (URL + size + SHA-1) |
 | `scripts/setup-linux.sh` | Builds `play/` from a disc on Linux (downloads + checks the disc if asked) |
 | `scripts/setup-windows.ps1` | Same on Windows |
-| `scripts/smoke-linux.sh` | CI play test: boots the built game under Xvfb + lavapipe and drives it on the control pipe; PNGs + `fps.txt` |
-| `scripts/patch-runtime.py` | Runtime patches carried by this repo (see `runtime-extra/WSR-NOTES.md`) |
-| `scripts/controllers.ini` | The shipped keyboard + mouse preset, MotionPlus on for all four players |
-| `scripts/launcher/` | Launcher: settings screen + Save data rows, copied into `play/` by the setup scripts |
-| `runtime-extra/` | HD texture loader (`hd_textures.c`), `WSR-NOTES.md`, `HD-TEXTURES.md` |
-| `scripts/saves.py`, `saves-cli.ps1`, `Saves.ps1`, `test-saves.sh` | Save tool: list, timestamped backups, restore, start from a backup or a fresh Wii save |
+| `scripts/patch-runtime.py` | Runtime patches carried by this repo — see `runtime-extra/WSR-NOTES.md` |
+| `scripts/smoke-linux.sh` | CI play test: boots the built game under Xvfb + lavapipe, drives it on the control pipe, saves PNGs + `fps.txt` (`docs/PLAYTEST.md`) |
+| `scripts/controllers.ini` | The shipped keyboard + mouse preset — MotionPlus on for all four players |
+| `scripts/launcher/` | Launcher: settings screen (picture size, full screen, sound, MotionPlus, each remote's attachment) plus Save data rows |
+| `runtime-extra/` | HD texture loader (`hd_textures.c`), `HD-TEXTURES.md`, `WSR-CONTROLS.md`, `WSR-NOTES.md` |
+| `scripts/saves.py`, `saves-cli.ps1`, `Saves.ps1` | Save tool: list, timestamped backups, restore, start from a backup or a fresh Wii save |
 | `scripts/release-linux.sh`, `release-windows.ps1` | CI: publish the builds to the rolling `latest` release |
-| `.github/workflows/build.yml` | CI: sources the disc, builds Linux + Windows, play-tests, publishes |
-| `.github/workflows/ollie-watch.yml`, `scripts/ollie-watch.py` | 15-minute caretaker for the night shift |
+| `.github/workflows/` | `build.yml` (build + play test + release), `saves.yml` (save tool, HD loader, launcher syntax), `ollie-watch.yml` (the 15-minute caretaker) |
 
 ## Get a build
 
-The `latest` release carries the ready-built zips made from the USA disc in CI. On Windows: extract
-with **7-Zip** (the zip is LZMA; Explorer cannot read it), then run `play\Launch.bat`.
+The `latest` release carries the ready-built builds made from the USA disc in CI:
+
+- Windows: `wii-sports-resort-pc-windows.zip` (or `.001`, `.002` if split) — one **LZMA** zip: extract
+  with **7-Zip** or WinRAR (Explorer cannot read it), then run `play\Launch.bat`.
+- Linux: `wii-sports-resort-pc-linux.tar.zst` (or parts) — `tar --zstd -xf`, then `./play.sh`.
+  Needs `libvulkan1` and a Vulkan driver.
 
 **Build it yourself from your own disc:**
 
@@ -51,12 +53,49 @@ play\Launch.bat
 
 Leave the disc path off / pass `-Fetch` to download the USA disc named in `game.json` (SHA-1 checked).
 
+## Speed and picture
+
+- **60 fps**: the USA disc runs at its native 60 Hz (NTSC).
+- **Resolution**: built at 2× the Wii's own (1280×960 internal), scaled to the window in sharp Vulkan.
+  Override per run: `WII_RECOMP_SCALE=3/1 play/play.sh` (or `1` for a weaker GPU).
+- **Full screen**: `F11` or `Alt+Enter` (or start with `WII_RECOMP_FULLSCREEN=1`).
+
+## Launcher
+
+`play\Launch.bat` (Windows) or `play/launch.sh` (Linux) opens the settings first, then starts the game
+with them: picture size, full screen at start, sound, **MotionPlus** (on by default — every sport needs
+it), each remote's attachment (none / Nunchuk / Classic), and Save data rows (back up now, start from a
+backup, start from a fresh Wii save). Choices are saved in `play/launcher.ini`; delete it for defaults.
+
 ## Keyboard controls
 
-The shipped `scripts/controllers.ini` puts the remote on keyboard and mouse: mouse = pointer, left click
-or `E`/`Enter` = A, right click or `Backspace` = B, `WASD`/arrows = D-pad and sticks, `Q` = shake (a
-swing), `1`/`2`, `=`/`-`, `H` = Home, `C`/`Z` = Nunchuk, `F2` = next attachment, `F3` = MotionPlus,
-`Space` = Balance Board. Everything is rebindable in `play/controllers.ini`.
+The shipped `scripts/controllers.ini` puts the remote on keyboard and mouse, and the launcher's
+**Controls…** row repeats the table (`runtime-extra/WSR-CONTROLS.md` has the long version):
+
+| Key / button | Wii Remote |
+| --- | --- |
+| Mouse | Pointer, aim |
+| Left click or `E` / `Enter` | A — confirm; hold and flick to swing |
+| Right click or `Backspace` | B — cancel, back |
+| `W` `A` `S` `D` or arrows | D-pad and sticks |
+| `Q` | Shake / swing the remote |
+| `1`, `2` | Buttons 1 and 2 |
+| `=` / `-` | + / − |
+| `H` | Home |
+| `C`, `Z` | Nunchuk C / Z (Power Cruising) |
+| `F2` / `F3` | Next attachment / MotionPlus |
+| `Space` | Balance Board step |
+| `F11` or `Alt+Enter` | Full screen |
+
+Any controller SDL3 knows (Xbox, PlayStation, Switch Pro, Switch 2) drives the same simulated remote:
+sticks move and point, face buttons are A/B/1/2, the right shoulder is the swing, and a pad with a gyro
+feeds the MotionPlus from its gyro. Everything is rebindable in `play/controllers.ini`.
+
+## HD textures
+
+`play/mods/textures` takes Dolphin-named texture packs (`tex1_<W>x<H>_<xxh64>...png|dds`); a texture
+with no file keeps the game's own. `runtime-extra/HD-TEXTURES.md` has the details and how to see the
+names this build draws.
 
 ## Legal
 
@@ -64,3 +103,11 @@ No game code or data lives in this repository — only config and scripts. The C
 release contain the game's data because the build is made from the disc.
 
 Licensed GPL-3.0 (see `LICENSE`). Credits in `CREDITS.md`. Not affiliated with or endorsed by Nintendo.
+
+## Still open
+
+- the play test's route through the island map to a match (pointer positions are being mapped from the
+  shots on the `playtest` release);
+- the reach of the simulated pointer on this game's menus;
+- a controller without a gyro: the swing is a button, the swing gesture itself is being checked;
+- a ready-made RZTE01 HD texture pack (none found so far).
