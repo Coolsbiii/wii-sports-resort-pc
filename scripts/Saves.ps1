@@ -1,4 +1,4 @@
-# Mario Sports Mix save tool: lists the game's saves, makes timestamped backups, restores
+# Wii Sports Resort save tool: lists the game's saves, makes timestamped backups, restores
 # a backup, and prepares the save before a launch (keep it, restore one, or a fresh
 # Wii-style save).
 #
@@ -111,7 +111,7 @@ function New-SaveBackup([string]$play, [string]$reason = 'manual') {
   }
   $copy = Get-SaveSummary $target
   $lines = @(
-    'Mario Sports Mix save backup',
+    'Wii Sports Resort save backup',
     ('created: ' + [DateTime]::Now.ToString('yyyy-MM-dd HH:mm:ss')),
     ('reason: ' + $reason),
     ('files: ' + $copy.Count),

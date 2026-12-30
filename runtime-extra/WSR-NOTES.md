@@ -29,3 +29,21 @@ control-pipe `motionplus on|off`, and control-pipe `gyro x y z`.
 Upstream's own note on the PR: *"Not run yet. A game that uses MotionPlus … such as Wii Sports Resort."*
 
 Anything fixed here goes in this file: what the runtime did, what the game asked for, what changed.
+
+## The control pipe, as the pinned commit has it (`recomp/README.md`)
+
+`WII_RECOMP_CONTROL=<fifo>`, one command per line. Used by `scripts/smoke-linux.sh`.
+
+- Remote: `press a`, `hold a`, `release a`, `pointer x y`, `stick x y`, `accel x y z` (g, the remote's own
+  axes, x to its right; flat and still is `0 0 1`), `roll <degrees>`, `shake`, `nunchuk stick x y`,
+  `nunchuk accel x y z`, `attach none|nunchuk|classic`, `motionplus on|off`, `gyro x y z` (degrees a second
+  about the remote's own axes — the MotionPlus reading).
+- `p2 press a` etc. address another player; `p2 connect` / `p2 disconnect` switch a remote on and off.
+- Console: `reset`, `shot <file>` (Vulkan only), `record`, `dump`, `skip`.
+- Virtual controllers, through SDL as real ones: `pad add pro`, `pad add joycons`, `pad remove <n>`,
+  `pad press|hold|release <n> <button>`, `pad stick <n> left|right x y`, `pad accel <n> x y z`,
+  `pad gyro <n> x y z` (degrees a second, SDL axes), `pad turn <n> <right> <up>`.
+- On a new Wii the runtime makes the Wii Menu's files empty, the Mii database among them — expect the
+  game to find no Miis and either offer the default one or ask for one.
+- `recomp/tools/autoplay/autoplay.py look|explore|setup` is upstream's own picture-driven driver
+  (needs macOS text recognition for `explore`; `look` only photographs).

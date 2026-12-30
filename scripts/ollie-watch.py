@@ -148,10 +148,10 @@ def latest_release_summary():
         return "no `latest` release"
     assets = release.get("assets", [])
     names = [a.get("name") or "" for a in assets]
-    single = "mario-sports-mix-pc-windows.zip" in names and not any(
-        n.startswith("mario-sports-mix-pc-windows.zip.") for n in names)
+    single = "wii-sports-resort-pc-windows.zip" in names and not any(
+        n.startswith("wii-sports-resort-pc-windows.zip.") for n in names)
     if single:
-        size = next(a["size"] for a in assets if a.get("name") == "mario-sports-mix-pc-windows.zip")
+        size = next(a["size"] for a in assets if a.get("name") == "wii-sports-resort-pc-windows.zip")
         return f"single zip ({size // 1048576} MB)"
     parts = [a for a in assets if ".zip." in (a.get("name") or "")]
     if parts:

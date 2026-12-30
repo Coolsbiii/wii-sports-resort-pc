@@ -264,5 +264,5 @@ export WII_RECOMP_SCALE="$PICTURE"
 [ "$SOUND" = no ] && export WII_RECOMP_MUTE=1
 export LD_LIBRARY_PATH="$PLAY/lib:${LD_LIBRARY_PATH:-}"
 
-echo "Starting Mario Sports Mix: $(picture_name "$PICTURE"), fullscreen $FULLSCREEN, sound $SOUND."
+echo "Starting Wii Sports Resort: $(picture_name "$PICTURE"), fullscreen $FULLSCREEN, sound $SOUND."
 exec ./wii-recomp "games/$(basename "$GAME")" "$@"

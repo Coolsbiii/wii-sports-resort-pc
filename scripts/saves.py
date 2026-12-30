@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Mario Sports Mix save tool for Linux and the command line.
+"""Wii Sports Resort save tool for Linux and the command line.
 
 Where the saves live is the pinned runtime's own rule (recomp/runtime/main.c
 use_folders_beside): WII_RECOMP_SAVES if set and non-empty, else the "saves" folder beside
@@ -106,7 +106,7 @@ def backup(play, reason="manual"):
         raise RuntimeError("Backing up the save failed: the copy didn't match. Nothing was changed.")
     copied = summary(target)
     manifest = [
-        "Mario Sports Mix save backup",
+        "Wii Sports Resort save backup",
         "created: " + datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         "reason: " + reason,
         "files: " + str(copied["count"]),

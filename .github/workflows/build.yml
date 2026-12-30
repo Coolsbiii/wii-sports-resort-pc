@@ -66,6 +66,20 @@ jobs:
           path: smoke/
           if-no-files-found: ignore
 
+      - name: Publish the play test pictures
+        if: always() && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # The shots and the frame-rate report go to the rolling "playtest" release so Olivia
+          # can look at what the port did without digging into a run's artifacts.
+          [ -d smoke ] || exit 0
+          gh release view playtest >/dev/null 2>&1 || gh release create playtest --title "Play test" \
+            --notes "Screenshots and the frame-rate report from the headless play test (Xvfb + lavapipe): what the native port draws, step by step. These pictures show the game's content: yours to look at, not to share."
+          files=$(find smoke -maxdepth 1 -type f \( -name 'shot-*.png' -o -name 'fps.txt' -o -name 'route.txt' -o -name 'run.log' \) -printf '%p\n' 2>/dev/null || true)
+          [ -n "$files" ] || exit 0
+          gh release upload playtest $files --clobber || true
+
       - name: Publish rolling release
         if: github.event_name != 'pull_request'
         env:
