@@ -44,6 +44,16 @@ PAD_CALL_FIX = ('  // Only when the controller itself moved its pointer: a pad a
 
 GX_INCLUDE_ANCHOR = '#include "memory_watch.h"'
 GX_INCLUDE_FIX = '#include "hd_textures.h"\n#include "memory_watch.h"'
+
+EXTRACT_ANCHOR = '    subprocess.run([nodtool, "extract", "--validate", str(disc), str(unfinished)], check=True)'
+EXTRACT_FIX = ('    try:\n'
+               '        subprocess.run([nodtool, "extract", "--validate", str(disc), str(unfinished)], check=True)\n'
+               '    except subprocess.CalledProcessError:\n'
+               '        # A scrubbed WBFS (its junk blocks zeroed) fails nodtool\'s hash check even though the\n'
+               '        # data the game reads is there. Extract it again without the check and say so.\n'
+               '        print("Hash check failed; extracting again without --validate.")\n'
+               '        shutil.rmtree(unfinished, ignore_errors=True)\n'
+               '        subprocess.run([nodtool, "extract", str(disc), str(unfinished)], check=True)')
 GX_HASH_ANCHOR = ('  if (memo && memo->key == identity) return texture;\n'
                   '  if (memo) memo->key = identity;')
 GX_HASH_FIX = ('  if (memo && memo->key == identity) return texture;\n'
@@ -102,6 +112,16 @@ def patch(runtime_dir):
         text = text.replace(GX_RETURN_ANCHOR, GX_RETURN_FIX, 1)
         gx.write_text(text)
         notes.append("patched gx_texture.c HD textures")
+
+    extract = Path(runtime_dir) / "recomp/tools/extract_disc.py"
+    text = extract.read_text()
+    if "extracting again without --validate" in text:
+        notes.append("already patched extract_disc.py scrub fallback")
+    elif EXTRACT_ANCHOR not in text:
+        raise SystemExit(f"patch-runtime: extract_disc.py anchor missing in {extract} (runtime checkout changed?)")
+    else:
+        extract.write_text(text.replace(EXTRACT_ANCHOR, EXTRACT_FIX, 1))
+        notes.append("patched extract_disc.py (a scrubbed disc extracts without --validate)")
     return "; ".join(notes)
 
 

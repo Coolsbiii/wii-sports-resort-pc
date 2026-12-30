@@ -13,6 +13,7 @@ Mario Sports Mix port runs). Bump only on evidence, and write the reason here.
 | `-D_FILE_OFFSET_BITS=64` in `recomp/translate/build_file.py` (Windows) | mingw-w64 `stat()` returns EOVERFLOW on a `.wrd` over 2 GB without it; the game never starts. |
 | `pads.c`: pass a pad's pointer only when the pad moved it | A resting pad sits at (0, 0) and erased the mouse pointer on every poll. |
 | `gx_texture.c`: call `hd_texture_apply()` after a decode | The HD texture loader (`runtime-extra/hd_textures.c`, Dolphin `tex1_…` names). |
+| `extract_disc.py`: retry without `--validate` when nodtool's hash check fails | The archive.org USA Rev 1 copy (item `wii-sports-resort-usa-en-fr-es-rev-1.-7z`) is a scrubbed WBFS: the SHA-1 of the archive is right and `sys/main.dol` extracts clean, but `files/banner.tpl` fails nodtool's H0 check ("Invalid H0 hash! (block 0)"). The patch extracts it again without the check and prints a warning. If a later load fails, the disc is the suspect — the EUR item `wii-sports-resort-eur-en-fr-de-es-it` holds a raw PAL WBFS. |
 
 **Not carried: the REACH_X patch.** 177 was Mario Sports Mix's number — its menus move the cursor
 1.415 times pointer x. Wii Sports Resort's cursor reach is unmeasured; measure it in GATE 3's
