@@ -22,18 +22,20 @@ $pictures = @(
   @{ Label = 'Wii native (1x)'; Value = '1' },
   @{ Label = '2x (as built)'; Value = '2/1' },
   @{ Label = '2.5x'; Value = '5/2' },
-  @{ Label = '3x'; Value = '3/1' },
+  @{ Label = '3x (default, sharp)'; Value = '3/1' },
   @{ Label = '4x (sharpest)'; Value = '4' }
 )
 $attachments = @('none', 'nunchuk', 'classic')
 $profiles = @('default', 'tennis', 'bowl', 'golf', 'sword', 'spin')
+$framerates = @('60', '30', '0')
 
 $settings = @{
-  picture = '2/1'
+  picture = '3/1'
   fullscreen = 'no'
   sound = 'yes'
   motionplus = 'yes'
   profile = 'default'
+  framelimit = '60'
   player1 = 'none'
   player2 = 'none'
   player3 = 'none'
@@ -55,6 +57,7 @@ function Read-Config {
       'sound'      { if ($value -in 'yes', 'no') { $settings.sound = $value } }
       'motionplus' { if ($value -in 'yes', 'no') { $settings.motionplus = $value } }
       'profile'    { if ($profiles -contains $value) { $settings.profile = $value } }
+      'framelimit' { if ($framerates -contains $value) { $settings.framelimit = $value } }
       'player1'    { if ($attachments -contains $value) { $settings.player1 = $value } }
       'player2'    { if ($attachments -contains $value) { $settings.player2 = $value } }
       'player3'    { if ($attachments -contains $value) { $settings.player3 = $value } }
@@ -71,7 +74,9 @@ function Save-Config {
     "fullscreen = $($settings.fullscreen)",
     "sound = $($settings.sound)",
     "motionplus = $($settings.motionplus)",
-    "profile = $($settings.profile)"
+    "profile = $($settings.profile)",
+    "# framelimit is WII_RECOMP_FPS_LIMIT: 60 (the game's own), 30, or 0 for unlimited.",
+    "framelimit = $($settings.framelimit)"
   )
   for ($p = 1; $p -le 4; $p++) { $lines += "player$p = $($settings["player$p"])" }
   [IO.File]::WriteAllLines($configPath, $lines)
@@ -128,6 +133,9 @@ function Start-Game {
   # game, and the environment overrides the file, so the two always agree.
   Set-Content -Path (Join-Path $play 'wsr-swing.ini') -Value ("profile = " + $settings.profile) -Encoding ASCII
   $env:WII_RECOMP_SWING_PROFILE = $settings.profile
+  # Frame rate: the runtime's WII_RECOMP_FPS_LIMIT. 60 is the game's own timing; 0 runs the
+  # game loop as fast as the PC draws and the window title shows the fps as it climbs.
+  $env:WII_RECOMP_FPS_LIMIT = $settings.framelimit
   if ($settings.fullscreen -eq 'yes') { $env:WII_RECOMP_FULLSCREEN = '1' }
   else { Remove-Item Env:\WII_RECOMP_FULLSCREEN -ErrorAction SilentlyContinue }
   if ($settings.sound -eq 'no') { $env:WII_RECOMP_MUTE = '1' }
@@ -210,6 +218,7 @@ for ($p = 1; $p -le 4; $p++) {
   Add-Row "Player $p's remote" (New-Choice $settings["player$p"] $attachments)
 }
 Add-Row 'Swing profile' (New-Choice $settings.profile $profiles)
+Add-Row 'Frame rate (60, 30, 0 = unlimited)' (New-Choice $settings.framelimit $framerates)
 
 # Save data: pick what the next Play starts from (the current save, a backup to restore, or
 # a fresh Wii save) and back up on demand. Restoring or starting fresh always backs up and
@@ -292,6 +301,7 @@ $playButton.Add_Click({
     }
     # The swing profile sits after the four player rows.
     $settings.profile = $grid.GetControlFromPosition(1, 8).SelectedItem
+    $settings.framelimit = $grid.GetControlFromPosition(1, 9).SelectedItem
     Save-Config
     Apply-Controllers
     if ($script:saveCombo) {

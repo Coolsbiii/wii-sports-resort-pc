@@ -14,11 +14,12 @@ cd "$PLAY"
 CONFIG="$PLAY/launcher.ini"
 CONTROLLERS="$PLAY/controllers.ini"
 
-PICTURE=2/1
+PICTURE=3/1
 FULLSCREEN=no
 SOUND=yes
 MOTIONPLUS=yes
 PROFILE=default
+FRAMERATE=60
 SAVE_CHOICE=current
 ATTACH=(none none none none)  # players 1 to 4
 
@@ -30,11 +31,14 @@ valid_attachment() { case "$1" in none|nunchuk|classic) return 0 ;; esac; return
 valid_profile() { case "$1" in default|tennis|bowl|golf|sword|spin) return 0 ;; esac; return 1; }
 PROFILES=(default tennis bowl golf sword spin)
 PROFILE_NAMES=('default (all-round)' 'tennis (snappy, pure yaw)' 'bowl (long forward arc)' 'golf (slow pitch, long lean)' 'sword (hard diagonal)' 'spin (roll-heavy)')
+FRAMERATES=(60 30 0)
+FRAMERATE_NAMES=('60 (the game own rate)' '30' 'Unlimited (as fast as the PC draws)')
+valid_framerate() { case "$1" in 60|30|0) return 0 ;; esac; return 1; }
 
 # The labels the menu shows for each picture size: a scale the runtime accepts, from 1
 # (the Wii's own) to 4, or a fraction such as 5/2 (gx_draw.c's WII_RECOMP_SCALE).
 PICTURE_VALUES=(1 2 5/2 3/1 4)
-PICTURE_NAMES=('Wii native (1x)' '2x (as built)' '2.5x' '3x' '4x (sharpest)')
+PICTURE_NAMES=('Wii native (1x)' '2x (as built)' '2.5x' '3x (default, sharp)' '4x (sharpest)')
 ATTACHMENTS=(none nunchuk classic)
 
 picture_name() {
@@ -57,6 +61,7 @@ load_config() {
       sound)      valid_yes_no "$value" && SOUND=$value ;;
       motionplus) valid_yes_no "$value" && MOTIONPLUS=$value ;;
       profile)    valid_profile "$value" && PROFILE=$value ;;
+      framelimit) valid_framerate "$value" && FRAMERATE=$value ;;
       player1)    valid_attachment "$value" && ATTACH[0]=$value ;;
       player2)    valid_attachment "$value" && ATTACH[1]=$value ;;
       player3)    valid_attachment "$value" && ATTACH[2]=$value ;;
@@ -75,6 +80,8 @@ save_config() {
     echo "sound = $SOUND"
     echo "motionplus = $MOTIONPLUS"
     echo "profile = $PROFILE"
+    echo "# framelimit is WII_RECOMP_FPS_LIMIT: 60 (the game's own), 30, or 0 for unlimited."
+    echo "framelimit = $FRAMERATE"
     for p in 0 1 2 3; do echo "player$((p + 1)) = ${ATTACH[$p]}"; done
   } > "$tmp" && mv "$tmp" "$CONFIG"
 }
@@ -233,6 +240,7 @@ menu() {
     echo " 9) Controls           keyboard, mouse and controller bindings"
     echo "10) MotionPlus         $MOTIONPLUS (every sport in this game needs it)"
     echo "11) Swing profile      $PROFILE (per-sport button-swing tuning)"
+    echo "12) Frame rate         $FRAMERATE (60 = the game's own, 0 = unlimited)"
     echo " p) Play"
     echo " q) Quit"
     printf 'Choose: '
@@ -247,9 +255,10 @@ menu() {
       9) echo; controls_text; printf 'Press Enter to go back: '; read -r _ || true ;;
       10) if [ "$MOTIONPLUS" = yes ]; then MOTIONPLUS=no; else MOTIONPLUS=yes; fi ;;
       11) pick 'Swing profile' "${PROFILE_NAMES[@]}" && PROFILE=${PROFILES[$((REPLY - 1))]} ;;
+      12) pick 'Frame rate' "${FRAMERATE_NAMES[@]}" && FRAMERATE=${FRAMERATES[$((REPLY - 1))]} ;;
       p|P|'') return 0 ;;
       q|Q) exit 0 ;;
-      *) echo "  p to play, q to quit, or a number from 1 to 11." ;;
+      *) echo "  p to play, q to quit, or a number from 1 to 12." ;;
     esac
   done
 }
@@ -282,6 +291,9 @@ export WII_RECOMP_SCALE="$PICTURE"
 # environment overrides the file), so both are written to match what was picked here.
 printf 'profile = %s\n' "$PROFILE" > "$PLAY/wsr-swing.ini"
 export WII_RECOMP_SWING_PROFILE="$PROFILE"
+# Frame rate: the runtime's WII_RECOMP_FPS_LIMIT. 60 is the game's own timing; 0 runs the
+# game loop as fast as the PC draws, and the window title shows the fps as it climbs.
+export WII_RECOMP_FPS_LIMIT="$FRAMERATE"
 export LD_LIBRARY_PATH="$PLAY/lib:${LD_LIBRARY_PATH:-}"
 
 echo "Starting Wii Sports Resort: $(picture_name "$PICTURE"), fullscreen $FULLSCREEN, sound $SOUND."

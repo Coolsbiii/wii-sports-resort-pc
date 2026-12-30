@@ -63,10 +63,15 @@ Leave the disc path off / pass `-Fetch` to download the USA disc named in `game.
 
 ## Speed and picture
 
-- **60 fps**: the USA disc runs at its native 60 Hz (NTSC).
-- **Resolution**: built at 2× the Wii's own (1280×960 internal), scaled to the window in sharp Vulkan.
-  Override per run: `WII_RECOMP_SCALE=3/1 play/play.sh` (or `1` for a weaker GPU).
-- **Full screen**: `F11` or `Alt+Enter` (or start with `WII_RECOMP_FULLSCREEN=1`).
+- **60 fps** is the game's own rate (the USA disc runs at 60 Hz NTSC). The launcher's **Frame rate** row
+  sets the runtime's `WII_RECOMP_FPS_LIMIT`: `60`, `30`, or **`0` (unlimited)** — the game loop then
+  runs as fast as the PC draws, with audio and input left on real time, and the window title shows the
+  fps and frame time as the number climbs.
+- **Resolution**: the build is made at 2× the Wii's own; the launcher starts at **3×** (1920×1440
+  internal, scaled to the window in sharp Vulkan) and offers Wii native, 2×, 2.5×, 3× and 4×. Override
+  per run: `WII_RECOMP_SCALE=4/1 play/launch.sh`.
+- **Full screen**: `F11` or `Alt+Enter` (or the launcher's full-screen row).
+- **HD textures**: drop a Dolphin-named pack in `play\mods\textures` (`runtime-extra/HD-TEXTURES.md`).
 
 ## Launcher
 

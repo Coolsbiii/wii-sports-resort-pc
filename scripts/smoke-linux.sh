@@ -105,6 +105,16 @@ for i in $(seq 1 20); do kill -0 "$GAME_PID" 2>/dev/null || break; sleep 1; done
 kill "$GAME_PID" 2>/dev/null || true
 wait "$GAME_PID" || true
 
+# Frame-rate unlock check (WII_RECOMP_FPS_LIMIT=0): a short second run without the
+# unheld-frame and control-pipe switches the main run uses. It must start the unlock and
+# stay up; the highest fps it reached goes into the report.
+(
+  cd play
+  env -u WII_RECOMP_FRAMES_UNHELD -u WII_RECOMP_SHOW_AT_ONCE -u WII_RECOMP_FRAME_LOG -u WII_RECOMP_CONTROL \
+      WII_RECOMP_FPS_LIMIT=0 WII_RECOMP_FPS_LOG=1 \
+      timeout -k 5 45s ./wii-recomp "games/$ID.wrd"
+) > smoke/unlocked.log 2>&1 || true
+
 echo "--- run log highlights:"
 grep -aE "drive:|title |running from|vi:|panic|fatal|crash|stop:|motionplus|MotionPlus|controllers|gap:|swing" smoke/run.log | head -40 || true
 echo "--- last lines:"
@@ -118,11 +128,19 @@ grep -aE '^(textures: game|textures: replaced)' smoke/run.log | sort -u > smoke/
   grep -a '^frame ' smoke/run.log | awk '{ print $2+0 }' | sort -n > smoke/frame-times.txt
   awk 'NR==1 { min=$1 } { a[NR]=$1; s+=$1 } END { if (NR) { p95=a[int(NR*0.95)]; if (p95=="") p95=a[NR]; printf "frame time (FRAME_LOG, %d frames): avg %.2f ms, p95 %.2f ms, max %.2f ms\n", NR, s/NR, p95, a[NR] } else print "frame time: no FRAME_LOG lines in the log" }' smoke/frame-times.txt
   printf 'slow frames over 20 ms: %s\n' "$(grep -ac '^slow frame ' smoke/run.log || true)"
+  UNLOCKED_MAX=$( (grep -a '^fps ' smoke/unlocked.log || true) | awk '{ v=$2+0; if (v>m) m=v } END { printf "%.1f", m+0 }')
+  printf 'unlocked run (WII_RECOMP_FPS_LIMIT=0, 45 s): max fps %s, %s\n' "$UNLOCKED_MAX" \
+    "$(grep -aq 'vi: frame rate unlocked' smoke/unlocked.log && echo 'unlock started' || echo 'NO unlock line')"
 } | tee smoke/fps.txt
 if grep -aqE "game panic|game fatal error" smoke/run.log; then
   echo "FAIL: the game reported an error (see smoke/run.log)"
   exit 1
 fi
+if grep -aqE "game panic|game fatal error" smoke/unlocked.log; then
+  echo "FAIL: the unlocked run reported an error (see smoke/unlocked.log)"
+  exit 1
+fi
+grep -aq 'vi: frame rate unlocked' smoke/unlocked.log || { echo "FAIL: the frame-rate unlock did not start"; exit 1; }
 SHOTS=$(ls smoke/shot-*.png 2>/dev/null | wc -l)
 echo "Screenshots written: $SHOTS"
 [ "$SHOTS" -gt 0 ]
