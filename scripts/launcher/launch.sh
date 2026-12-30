@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Mario Sports Mix launcher: a small settings menu, then the game with those settings.
+# Wii Sports Resort launcher: a small settings menu, then the game with those settings.
 #
 #   play/launch.sh
 #
-# The settings live in launcher.ini beside this script; the controller attachments are
-# written into controllers.ini, so nothing is hand-edited. The defaults are what the port
-# does without a launcher: 3x (how the build was made), windowed, sound on, a Nunchuk on
-# every remote.
+# The settings live in launcher.ini beside this script; the controller attachments and the
+# MotionPlus switch are written into controllers.ini, so nothing is hand-edited. The
+# defaults are what the port does without a launcher: 2x (how the build was made),
+# windowed, sound on, no attachment, MotionPlus on every remote.
 set -uo pipefail
 
 PLAY=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -14,11 +14,12 @@ cd "$PLAY"
 CONFIG="$PLAY/launcher.ini"
 CONTROLLERS="$PLAY/controllers.ini"
 
-PICTURE=3/1
+PICTURE=2/1
 FULLSCREEN=no
 SOUND=yes
+MOTIONPLUS=yes
 SAVE_CHOICE=current
-ATTACH=(nunchuk nunchuk nunchuk nunchuk)  # players 1 to 4
+ATTACH=(none none none none)  # players 1 to 4
 
 trim() { local s=$1; s=${s#"${s%%[![:space:]]*}"}; s=${s%"${s##*[![:space:]]}"}; printf '%s' "$s"; }
 
@@ -29,7 +30,7 @@ valid_attachment() { case "$1" in none|nunchuk|classic) return 0 ;; esac; return
 # The labels the menu shows for each picture size: a scale the runtime accepts, from 1
 # (the Wii's own) to 4, or a fraction such as 5/2 (gx_draw.c's WII_RECOMP_SCALE).
 PICTURE_VALUES=(1 2 5/2 3/1 4)
-PICTURE_NAMES=('Wii native (1x)' '2x' '2.5x' '3x (as built)' '4x (sharpest)')
+PICTURE_NAMES=('Wii native (1x)' '2x (as built)' '2.5x' '3x' '4x (sharpest)')
 ATTACHMENTS=(none nunchuk classic)
 
 picture_name() {
@@ -50,6 +51,7 @@ load_config() {
       picture)    valid_picture "$value" && PICTURE=$value ;;
       fullscreen) valid_yes_no "$value" && FULLSCREEN=$value ;;
       sound)      valid_yes_no "$value" && SOUND=$value ;;
+      motionplus) valid_yes_no "$value" && MOTIONPLUS=$value ;;
       player1)    valid_attachment "$value" && ATTACH[0]=$value ;;
       player2)    valid_attachment "$value" && ATTACH[1]=$value ;;
       player3)    valid_attachment "$value" && ATTACH[2]=$value ;;
@@ -61,11 +63,12 @@ load_config() {
 save_config() {
   local tmp="$CONFIG.tmp" p
   {
-    echo "# Mario Sports Mix launcher settings. Delete this file to go back to the defaults."
-    echo "# picture is a scale from 1 (the Wii's own) to 4: 1, 2, 5/2 or 3/1 (how this build was made)."
+    echo "# Wii Sports Resort launcher settings. Delete this file to go back to the defaults."
+    echo "# picture is a scale from 1 (the Wii's own) to 4: 1, 2/1 (how this build was made), 5/2, 3/1 or 4."
     echo "picture = $PICTURE"
     echo "fullscreen = $FULLSCREEN"
     echo "sound = $SOUND"
+    echo "motionplus = $MOTIONPLUS"
     for p in 0 1 2 3; do echo "player$((p + 1)) = ${ATTACH[$p]}"; done
   } > "$tmp" && mv "$tmp" "$CONFIG"
 }
@@ -101,6 +104,7 @@ apply_controllers() {
   local p
   for p in 0 1 2 3; do
     set_key "$CONTROLLERS" "player$((p + 1))" attachment "${ATTACH[$p]}"
+    set_key "$CONTROLLERS" "player$((p + 1))" motionplus "$MOTIONPLUS"
   done
 }
 
@@ -175,27 +179,25 @@ controls_text() {
   cat <<'EOF'
 Keyboard and mouse
   Mouse                    Pointer / aim
-  Left click or E/Enter    A: confirm, pass, shoot
+  Left click or E/Enter    A: confirm, swing (hold and flick)
   Right click or Backspace B: cancel, back
-  W A S D or arrows        Move
-  Q                        Shake the remote: super shot, recover balance
+  W A S D or arrows        D-pad / sticks
+  Q                        Shake / swing the remote
   1 / 2                    Buttons 1 and 2
   = / -                    Plus / minus
   H                        Home
-  C / Z                    Nunchuk C / Z
-  X, C, Z, V               Classic Controller L, R, ZL, ZR
+  C / Z                    Nunchuk C / Z (Power Cruising)
   F2 / F3                  Next attachment / MotionPlus
   Space                    Balance Board
   F11 or Alt+Enter         Full screen
 
 Controller
-  Left stick               Move
+  Left stick               D-pad / sticks
   Right stick              Pointer (click the right stick to recenter)
-  Right face button        A (Xbox B, PS circle, Switch A): confirm, pass, shoot
+  Right face button        A (Xbox B, PS circle, Switch A): confirm
   Bottom face or ZR        B (Xbox A, PS cross, Switch B): cancel, back
-  R shoulder               Shake the remote: super shot, recover balance
-  Left / top face          Buttons 1 / 2 (Xbox X / Y, PS square / triangle)
-  L shoulder / ZL          Nunchuk C / Z
+  R shoulder               Shake / swing the remote
+  L shoulder / ZL          Nunchuk C / Z (Power Cruising)
   D-pad                    D-pad
   Start / Back             Plus / minus
   Guide / Home             Home
@@ -205,7 +207,7 @@ EOF
 menu() {
   while true; do
     echo
-    echo "Mario Sports Mix"
+    echo "Wii Sports Resort"
     echo " 1) Picture size       $(picture_name "$PICTURE")"
     echo " 2) Start fullscreen   $FULLSCREEN"
     echo " 3) Sound              $SOUND"
@@ -215,6 +217,7 @@ menu() {
     echo " 7) Player 4's remote  ${ATTACH[3]}"
     echo " 8) Save data          start from: $SAVE_CHOICE"
     echo " 9) Controls           keyboard, mouse and controller bindings"
+    echo "10) MotionPlus         $MOTIONPLUS (every sport in this game needs it)"
     echo " p) Play"
     echo " q) Quit"
     printf 'Choose: '
@@ -227,9 +230,10 @@ menu() {
       4|5|6|7) change_attachment $((answer - 4)) ;;
       8) saves_menu ;;
       9) echo; controls_text; printf 'Press Enter to go back: '; read -r _ || true ;;
+      10) if [ "$MOTIONPLUS" = yes ]; then MOTIONPLUS=no; else MOTIONPLUS=yes; fi ;;
       p|P|'') return 0 ;;
       q|Q) exit 0 ;;
-      *) echo "  p to play, q to quit, or a number from 1 to 9." ;;
+      *) echo "  p to play, q to quit, or a number from 1 to 10." ;;
     esac
   done
 }

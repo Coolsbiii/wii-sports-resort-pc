@@ -1,8 +1,8 @@
-# Mario Sports Mix launcher: a small settings window, then the game with those settings.
-# The settings are kept in launcher.ini beside this script; the controller attachments are
-# written into controllers.ini, so nothing is hand-edited. The defaults are what the port
-# does without a launcher: 3x (how the build was made), windowed, sound on, a Nunchuk on
-# every remote.
+# Wii Sports Resort launcher: a small settings window, then the game with those settings.
+# The settings are kept in launcher.ini beside this script; the controller attachments and
+# the MotionPlus switch are written into controllers.ini, so nothing is hand-edited. The
+# defaults are what the port does without a launcher: 2x (how the build was made),
+# windowed, sound on, no attachment, MotionPlus on every remote.
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
@@ -20,21 +20,22 @@ if (Test-Path -LiteralPath $savesScript) { . $savesScript }
 # (gx_draw.c's WII_RECOMP_SCALE).
 $pictures = @(
   @{ Label = 'Wii native (1x)'; Value = '1' },
-  @{ Label = '2x'; Value = '2' },
+  @{ Label = '2x (as built)'; Value = '2/1' },
   @{ Label = '2.5x'; Value = '5/2' },
-  @{ Label = '3x (as built)'; Value = '3/1' },
+  @{ Label = '3x'; Value = '3/1' },
   @{ Label = '4x (sharpest)'; Value = '4' }
 )
 $attachments = @('none', 'nunchuk', 'classic')
 
 $settings = @{
-  picture = '3/1'
+  picture = '2/1'
   fullscreen = 'no'
   sound = 'yes'
-  player1 = 'nunchuk'
-  player2 = 'nunchuk'
-  player3 = 'nunchuk'
-  player4 = 'nunchuk'
+  motionplus = 'yes'
+  player1 = 'none'
+  player2 = 'none'
+  player3 = 'none'
+  player4 = 'none'
 }
 
 function Read-Config {
@@ -50,6 +51,7 @@ function Read-Config {
       'picture'    { if ($pictures.Value -contains $value) { $settings.picture = $value } }
       'fullscreen' { if ($value -in 'yes', 'no') { $settings.fullscreen = $value } }
       'sound'      { if ($value -in 'yes', 'no') { $settings.sound = $value } }
+      'motionplus' { if ($value -in 'yes', 'no') { $settings.motionplus = $value } }
       'player1'    { if ($attachments -contains $value) { $settings.player1 = $value } }
       'player2'    { if ($attachments -contains $value) { $settings.player2 = $value } }
       'player3'    { if ($attachments -contains $value) { $settings.player3 = $value } }
@@ -60,11 +62,12 @@ function Read-Config {
 
 function Save-Config {
   $lines = @(
-    '# Mario Sports Mix launcher settings. Delete this file to go back to the defaults.',
-    "# picture is a scale from 1 (the Wii's own) to 4: 1, 2, 5/2 or 3/1 (how this build was made).",
+    '# Wii Sports Resort launcher settings. Delete this file to go back to the defaults.',
+    "# picture is a scale from 1 (the Wii's own) to 4: 1, 2/1 (how this build was made), 5/2, 3/1 or 4.",
     "picture = $($settings.picture)",
     "fullscreen = $($settings.fullscreen)",
-    "sound = $($settings.sound)"
+    "sound = $($settings.sound)",
+    "motionplus = $($settings.motionplus)"
   )
   for ($p = 1; $p -le 4; $p++) { $lines += "player$p = $($settings["player$p"])" }
   [IO.File]::WriteAllLines($configPath, $lines)
@@ -101,7 +104,10 @@ function Set-ControllerSetting([string]$section, [string]$key, [string]$value) {
 }
 
 function Apply-Controllers {
-  for ($p = 1; $p -le 4; $p++) { Set-ControllerSetting "player$p" 'attachment' $settings["player$p"] }
+  for ($p = 1; $p -le 4; $p++) {
+    Set-ControllerSetting "player$p" 'attachment' $settings["player$p"]
+    Set-ControllerSetting "player$p" 'motionplus' $settings.motionplus
+  }
 }
 
 function Start-Game {
@@ -125,7 +131,7 @@ function Start-Game {
 Read-Config
 
 $form = New-Object System.Windows.Forms.Form
-$form.Text = 'Mario Sports Mix'
+$form.Text = 'Wii Sports Resort'
 $form.StartPosition = 'CenterScreen'
 $form.AutoSize = $true
 $form.AutoSizeMode = 'GrowAndShrink'
@@ -183,9 +189,15 @@ $soundBox.Text = 'Sound (clear it to mute)'
 $soundBox.AutoSize = $true
 $soundBox.Checked = ($settings.sound -eq 'yes')
 
+$motionPlusBox = New-Object System.Windows.Forms.CheckBox
+$motionPlusBox.Text = 'MotionPlus on every remote (Wii Sports Resort needs it)'
+$motionPlusBox.AutoSize = $true
+$motionPlusBox.Checked = ($settings.motionplus -eq 'yes')
+
 Add-Row 'Picture size' $pictureBox
 Add-Row '' $fullscreenBox
 Add-Row '' $soundBox
+Add-Row '' $motionPlusBox
 for ($p = 1; $p -le 4; $p++) {
   Add-Row "Player $p's remote" (New-Choice $settings["player$p"] $attachments)
 }
@@ -235,11 +247,11 @@ if (Get-Command Get-SaveBackups -ErrorAction SilentlyContinue) {
     try {
       $keep = $script:saveCombo.SelectedIndex
       $id = New-SaveBackup $play 'manual'
-      if ($id) { [System.Windows.Forms.MessageBox]::Show($form, "Saved as $id", 'Mario Sports Mix') | Out-Null }
-      else { [System.Windows.Forms.MessageBox]::Show($form, 'There is no save yet to back up.', 'Mario Sports Mix') | Out-Null }
+      if ($id) { [System.Windows.Forms.MessageBox]::Show($form, "Saved as $id", 'Wii Sports Resort') | Out-Null }
+      else { [System.Windows.Forms.MessageBox]::Show($form, 'There is no save yet to back up.', 'Wii Sports Resort') | Out-Null }
       Update-SaveRows $keep
     } catch {
-      [System.Windows.Forms.MessageBox]::Show($form, $_.Exception.Message, 'Mario Sports Mix') | Out-Null
+      [System.Windows.Forms.MessageBox]::Show($form, $_.Exception.Message, 'Wii Sports Resort') | Out-Null
     }
   })
 
@@ -263,9 +275,10 @@ $playButton.Add_Click({
     $settings.picture = $pictures[$pictureBox.SelectedIndex].Value
     $settings.fullscreen = if ($fullscreenBox.Checked) { 'yes' } else { 'no' }
     $settings.sound = if ($soundBox.Checked) { 'yes' } else { 'no' }
-    # The combos were added in player order, one row each after the first three rows.
+    $settings.motionplus = if ($motionPlusBox.Checked) { 'yes' } else { 'no' }
+    # The combos were added in player order, one row each after the first four rows.
     for ($p = 1; $p -le 4; $p++) {
-      $box = $grid.GetControlFromPosition(1, $p + 2)
+      $box = $grid.GetControlFromPosition(1, $p + 3)
       $settings["player$p"] = $box.SelectedItem
     }
     Save-Config
@@ -277,7 +290,7 @@ $playButton.Add_Click({
     Start-Game
     $form.Close()
   } catch {
-    [System.Windows.Forms.MessageBox]::Show($form, $_.Exception.Message, 'Mario Sports Mix') | Out-Null
+    [System.Windows.Forms.MessageBox]::Show($form, $_.Exception.Message, 'Wii Sports Resort') | Out-Null
   }
 })
 
@@ -294,32 +307,30 @@ $controlsButton.Add_Click({
   $text = @(
     'Keyboard and mouse',
     '  Mouse                    Pointer / aim',
-    '  Left click or E/Enter    A: confirm, pass, shoot',
+    '  Left click or E/Enter    A: confirm, swing (hold and flick)',
     '  Right click or Backspace B: cancel, back',
-    '  W A S D or arrows        Move',
-    '  Q                        Shake the remote: super shot, recover balance',
+    '  W A S D or arrows        D-pad / sticks',
+    '  Q                        Shake / swing the remote',
     '  1 / 2                    Buttons 1 and 2',
     '  = / -                    Plus / minus',
     '  H                        Home',
-    '  C / Z                    Nunchuk C / Z',
-    '  X, C, Z, V               Classic Controller L, R, ZL, ZR',
+    '  C / Z                    Nunchuk C / Z (Power Cruising)',
     '  F2 / F3                  Next attachment / MotionPlus',
     '  Space                    Balance Board',
     '  F11 or Alt+Enter         Full screen',
     '',
     'Controller',
-    '  Left stick               Move',
+    '  Left stick               D-pad / sticks',
     '  Right stick              Pointer (click the right stick to recenter)',
-    '  Right face button        A (Xbox B, PS circle, Switch A): confirm, pass, shoot',
+    '  Right face button        A (Xbox B, PS circle, Switch A): confirm',
     '  Bottom face or ZR        B (Xbox A, PS cross, Switch B): cancel, back',
-    '  R shoulder               Shake the remote: super shot, recover balance',
-    '  Left / top face          Buttons 1 / 2 (Xbox X / Y, PS square / triangle)',
-    '  L shoulder / ZL          Nunchuk C / Z',
+    '  R shoulder               Shake / swing the remote',
+    '  L shoulder / ZL          Nunchuk C / Z (Power Cruising)',
     '  D-pad                    D-pad',
     '  Start / Back             Plus / minus',
     '  Guide / Home             Home'
   ) -join [Environment]::NewLine
-  [System.Windows.Forms.MessageBox]::Show($form, $text, 'Mario Sports Mix controls') | Out-Null
+  [System.Windows.Forms.MessageBox]::Show($form, $text, 'Wii Sports Resort controls') | Out-Null
 })
 
 $buttons.Controls.Add($playButton)
