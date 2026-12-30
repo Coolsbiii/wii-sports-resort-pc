@@ -1,0 +1,72 @@
+name: Explore the disc
+
+# Read-only look at the sourced disc for the graphics and prompt work: extracts it with the
+# runtime's own tools and lists every file, so the menus' button icons (the Wii Remote
+# glyphs to redraw as Xbox buttons) and the textures an HD pack would replace can be found
+# by name. Run by hand.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  explore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache the game disc
+        uses: actions/cache@v4
+        with:
+          path: disc/RZTE01.archive
+          key: wsr-disc-${{ hashFiles('game.json') }}
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clang ninja-build cmake pkg-config python3 unzip p7zip-full \
+            libglfw3-dev libvulkan-dev libshaderc-dev libasound2-dev \
+            libudev-dev libusb-1.0-0-dev libx11-dev libxext-dev libxrandr-dev \
+            libxcursor-dev libxi-dev libxss-dev libxtst-dev libxkbcommon-dev \
+            libwayland-dev libdbus-1-dev zstd
+
+      - name: Extract the disc
+        run: |
+          set -uo pipefail
+          git clone --quiet --depth 1 https://github.com/Zontex/wii-recomp.git runtime || true
+          (cd runtime && git fetch --quiet --depth 1 origin "$(python3 -c 'import json;print(json.load(open("../game.json"))["runtime"]["commit"])')" && git checkout --quiet FETCH_HEAD)
+          python3 scripts/patch-runtime.py runtime || true
+          mkdir -p disc/raw
+          ARCHIVE=disc/RZTE01.archive
+          if [ ! -f "$ARCHIVE" ]; then
+            curl -fL --max-time 1200 -o "$ARCHIVE" "$(python3 -c 'import json;print(json.load(open("game.json"))["disc"]["source"])')"
+          fi
+          7z x -y -odisc/raw "$ARCHIVE" >/dev/null
+          IMG=$(find disc/raw -type f \( -iname '*.wbfs' -o -iname '*.iso' -o -iname '*.rvz' \) | head -1)
+          echo "image: $IMG"
+          python3 runtime/recomp/tools/extract_disc.py "$IMG" --into extracted --force || true
+
+      - name: List the disc's files
+        run: |
+          set -uo pipefail
+          find extracted -type f | sort > listing.txt
+          echo "--- total files: $(wc -l < listing.txt)"
+          echo "--- extensions:"
+          grep -oE '\.[A-Za-z0-9]+$' listing.txt | tr 'A-Z' 'a-z' | sort | uniq -c | sort -rn | head -30
+          echo "--- menu / icon / font candidates:"
+          grep -iE '(btn|button|icon|key|mark|cursor|hand|font|min|plus|num|ui_|_ui|menu)' listing.txt | head -200 > ui-candidates.txt
+          wc -l ui-candidates.txt
+          head -60 ui-candidates.txt
+
+      - name: Upload the listing
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: disc-listing
+          path: |
+            listing.txt
+            ui-candidates.txt
+          if-no-files-found: ignore

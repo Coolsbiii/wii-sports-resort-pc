@@ -22,15 +22,15 @@ $pictures = @(
   @{ Label = 'Wii native (1x)'; Value = '1' },
   @{ Label = '2x (as built)'; Value = '2/1' },
   @{ Label = '2.5x'; Value = '5/2' },
-  @{ Label = '3x (default, sharp)'; Value = '3/1' },
-  @{ Label = '4x (sharpest)'; Value = '4' }
+  @{ Label = '3x (as built)'; Value = '3/1' },
+  @{ Label = '4x (default, sharpest)'; Value = '4' }
 )
 $attachments = @('none', 'nunchuk', 'classic')
 $profiles = @('default', 'tennis', 'bowl', 'golf', 'sword', 'spin')
 $framerates = @('60', '30', '0')
 
 $settings = @{
-  picture = '3/1'
+  picture = '4'
   fullscreen = 'no'
   sound = 'yes'
   motionplus = 'yes'

@@ -4,7 +4,7 @@
   "region": "USA (NTSC-U, 60 Hz)",
   "revision": 1,
   "fifo_breakpoints": false,
-  "scale": "2/1",
+  "scale": "3/1",
   "runtime": {
     "repository": "https://github.com/Zontex/wii-recomp.git",
     "commit": "b4ffa87a4efb188340b9a4d87008ef670b576adc"

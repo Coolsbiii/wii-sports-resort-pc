@@ -14,7 +14,7 @@ cd "$PLAY"
 CONFIG="$PLAY/launcher.ini"
 CONTROLLERS="$PLAY/controllers.ini"
 
-PICTURE=3/1
+PICTURE=4
 FULLSCREEN=no
 SOUND=yes
 MOTIONPLUS=yes
@@ -38,7 +38,7 @@ valid_framerate() { case "$1" in 60|30|0) return 0 ;; esac; return 1; }
 # The labels the menu shows for each picture size: a scale the runtime accepts, from 1
 # (the Wii's own) to 4, or a fraction such as 5/2 (gx_draw.c's WII_RECOMP_SCALE).
 PICTURE_VALUES=(1 2 5/2 3/1 4)
-PICTURE_NAMES=('Wii native (1x)' '2x (as built)' '2.5x' '3x (default, sharp)' '4x (sharpest)')
+PICTURE_NAMES=('Wii native (1x)' '2x' '2.5x' '3x (as built)' '4x (default, sharpest)')
 ATTACHMENTS=(none nunchuk classic)
 
 picture_name() {

@@ -67,9 +67,9 @@ Leave the disc path off / pass `-Fetch` to download the USA disc named in `game.
   sets the runtime's `WII_RECOMP_FPS_LIMIT`: `60`, `30`, or **`0` (unlimited)** — the game loop then
   runs as fast as the PC draws, with audio and input left on real time, and the window title shows the
   fps and frame time as the number climbs.
-- **Resolution**: the build is made at 2× the Wii's own; the launcher starts at **3×** (1920×1440
-  internal, scaled to the window in sharp Vulkan) and offers Wii native, 2×, 2.5×, 3× and 4×. Override
-  per run: `WII_RECOMP_SCALE=4/1 play/launch.sh`.
+- **Resolution**: the build is made at 3× the Wii's own; the launcher starts at **4×** (2560×1920
+  internal, scaled to the window in sharp Vulkan) and offers Wii native, 2×, 2.5×, 3× and 4× — menus
+  and HUD scale with it. Override per run: `WII_RECOMP_SCALE=4/1 play/launch.sh`.
 - **Full screen**: `F11` or `Alt+Enter` (or the launcher's full-screen row).
 - **HD textures**: drop a Dolphin-named pack in `play\mods\textures` (`runtime-extra/HD-TEXTURES.md`).
 
