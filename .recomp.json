@@ -1,0 +1,26 @@
+{
+  "$schema": "https://recomp.fyi/schema/v1.json",
+  "game": "Wii Sports Resort",
+  "system": "Wii",
+  "type": "recomp",
+  "original": {
+    "region": "USA",
+    "revision": "Rev 1",
+    "serial": "RZTE01"
+  },
+  "project": "Wii Sports Resort — native PC port (Coolsbiii)",
+  "status": "in-progress",
+  "targets": [
+    "Windows",
+    "Linux"
+  ],
+  "toolchain": "wii-recomp (static recompilation, PowerPC to C)",
+  "approach": "Static recompilation of the disc's own code on the wii-recomp runtime; the USA NTSC disc is sourced and the build is made in CI at 2x Wii resolution, no emulator at run time. Every sport needs a Wii MotionPlus, which the runtime simulates.",
+  "maintainers": [
+    {
+      "name": "Coolsbiii",
+      "link": "https://github.com/Coolsbiii"
+    }
+  ],
+  "notes": "Port configuration and CI build for Wii Sports Resort (RZTE01, USA rev 1, 60 Hz) on top of the wii-recomp runtime. The CI workflow downloads the USA disc from game.json, translates the game's PowerPC code to C with clang and packs a playable .wrd image for Windows and Linux."
+}
