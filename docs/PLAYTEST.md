@@ -10,14 +10,16 @@ takes input (`WII_RECOMP_CONTROL`), photographs each gate and writes the frame t
 2. **The opening film.** It runs about four minutes on the software renderer (the game
    drops to about 0.4× speed), and any input is ignored while it plays. So the script
    photographs the game every few seconds (two pictures 4 s apart) and asks
-   `scripts/screen-state.py` what is happening: `moving` is the film; a still pale screen
-   is the title sequence — the "Wii Sports Resort" logo card, then the title screen
-   ("Press A and B together").
-3. **The title.** On a still title screen it holds A and B together, lets go and looks
-   again, with an A tap in between in case the screen asks for that instead. Once the
-   screen changes it moves on.
-4. **The sport map.** Photographs what opened, moves the pointer over a 3×3 grid across
-   it, clicks A at each spot and photographs what each click opens.
+   `scripts/screen-state.py` what is happening: `moving` is the film; `title` is the title
+   screen itself, matched against a 12×9 grey thumbnail of it (the logo card and the boot
+   notices stay far from that thumbnail); anything else still is `still`.
+3. **The title.** On the title screen ("Press A and B together") it holds A and B together,
+   lets go and looks again, with an A tap in between in case the screen asks for that
+   instead. Once the screen changes it moves on.
+4. **The sport select screen.** A 4×3 grid of the twelve sports on the beach: the script
+   puts the hand on Table Tennis (`pointer -0.13 -0.30`), photographs the hover, clicks it,
+   then presses A eight times with a picture after each, so whatever the game opens
+   (mode, event, Mii, the match) is on film.
 5. **Button swings.** Presses A, B, up and down on the remote — each press becomes a real
    gyro + accel gesture in `runtime-extra/wsr_swing.c` — and photographs after each.
 
