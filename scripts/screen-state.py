@@ -11,6 +11,9 @@ Usage:
   screen-state.py SHOT                  -> "title" or "other"
   screen-state.py SHOT LATER-SHOT       -> "moving" (picture changed), "title" (still and
                                            the title screen) or "still" (still, not the title)
+  screen-state.py SHOT LATER-SHOT --compare
+                                        -> "changed <dist>" or "same <dist>": is the second
+                                           shot a different screen from the first?
   ... --stats                           -> also prints pale=<share> changed=<share>
                                            thumbdist=<0-255 distance to the title screen>
   ... --thumb                           -> prints "thumb <hex>" (a 12x9 grey thumbnail) and
@@ -35,6 +38,10 @@ TITLE_THUMB = bytes.fromhex(
 # still count as the title. The logo card, the boot notices and the film's sky sit far
 # above this (25 and more); the title's small moving hand and skydivers sit under it.
 TITLE_TOLERANCE = 12.0
+# How far two thumbnails have to be apart for the second shot to be a different screen
+# (a menu opened, a dialog came up, the court loaded). A pointer moving does not move the
+# 12x9 thumbnail; a new screen does.
+CHANGE_TOLERANCE = 8.0
 
 
 def read_ppm(data):
@@ -181,6 +188,13 @@ def main(argv):
     shots = [read_shot(f) for f in files[:2]]
     if "--thumb" in argv:
         print("thumb " + "".join(f"{v:02x}" for v in thumbnail(*shots[0])))
+        return
+    if "--compare" in argv:
+        if len(shots) < 2:
+            raise SystemExit("--compare needs two shots")
+        distance = sum(abs(a - b) for a, b in zip(thumbnail(*shots[0]), thumbnail(*shots[1]))) / (THUMB_W * THUMB_H)
+        verdict = "changed" if distance > CHANGE_TOLERANCE else "same"
+        print(f"{verdict} dist={distance:.1f}")
         return
     pale = pale_fraction(*shots[0])
     thumb = thumbnail(*shots[0])

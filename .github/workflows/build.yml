@@ -64,7 +64,7 @@ jobs:
 
       - name: "Smoke test: boot and screenshot"
         continue-on-error: true
-        timeout-minutes: 40
+        timeout-minutes: 50
         run: bash scripts/smoke-linux.sh
 
       - name: Upload smoke pictures and log
@@ -80,6 +80,7 @@ jobs:
             smoke/unlocked.log
             smoke/textures.txt
             smoke/screens.txt
+            smoke/gameplay.txt
           if-no-files-found: ignore
 
       - name: Build the HD texture pack
@@ -121,7 +122,7 @@ jobs:
           [ -d smoke ] || exit 0
           gh release view playtest >/dev/null 2>&1 || gh release create playtest --title "Play test" \
             --notes "Screenshots and the frame-rate report from the headless play test (Xvfb + lavapipe): what the native port draws, step by step. These pictures show the game's content: yours to look at, not to share."
-          files=$(find smoke -maxdepth 1 -type f \( -name 'shot-*.png' -o -name 'fps.txt' -o -name 'route.txt' -o -name 'run.log' -o -name 'screens.txt' -o -name 'textures.txt' \) -printf '%p\n' 2>/dev/null || true)
+          files=$(find smoke -maxdepth 1 -type f \( -name 'shot-*.png' -o -name 'fps.txt' -o -name 'route.txt' -o -name 'run.log' -o -name 'screens.txt' -o -name 'textures.txt' -o -name 'gameplay.txt' \) -printf '%p\n' 2>/dev/null || true)
           printf 'run %s commit %s\n' "${GITHUB_RUN_NUMBER:-?}" "${GITHUB_SHA:-?}" > smoke/run-id.txt
           files="$files smoke/run-id.txt"
           [ -n "$files" ] || exit 0

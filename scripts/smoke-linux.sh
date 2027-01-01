@@ -4,6 +4,12 @@
 # swings) and photographs every gate. The runtime recreates its pipe itself (unlink +
 # mkfifo), so the writer connects only after the pipe appears.
 #
+# v24 — v23 with adaptive waits: every click is followed by a wait until the screen
+# actually changes (screen-state.py --compare, two 12x9 thumbnails), retried if it does not.
+# The fixed sleeps it replaces were what failed: on the software renderer Select a Mii took
+# about a minute to accept input, so the click on the Mii, Continue and OK all went by
+# before the game was listening.
+#
 # v23 — v22 plus the match: wait 45 s after OK, then swing on the buttons for two minutes
 # and look at the screen (two shots 4 s apart) every fourth round, so the court is proven
 # alive (moving) whichever second the load lands on.
@@ -60,7 +66,7 @@ rm -rf "$WII_RECOMP_TEXTURE_DUMP"; mkdir -p "$WII_RECOMP_TEXTURE_DUMP"
 PIPE_PATH="$HERE/smoke/control"
 export WII_RECOMP_CONTROL="$PIPE_PATH"
 
-CAP=${SMOKE_CAP:-1500}
+CAP=${SMOKE_CAP:-2400}
 WATCH_DEADLINE=${SMOKE_WATCH:-900}   # wall-clock cap on the watch loop, seconds
 timeout -k 10 "${CAP}s" bash -c 'cd play && exec ./wii-recomp "games/'"$ID"'.wrd"' > smoke/run.log 2>&1 &
 GAME_PID=$!
@@ -182,78 +188,79 @@ route "run ${GITHUB_RUN_NUMBER:-local} commit ${GITHUB_SHA:-none}"
   done
   route "watch done: seen_motion=$seen_motion advanced=$advanced tries=$tries"
 
-  # 3. The sport select screen loads with an island flyover; the hand rests on Table
-  #    Tennis (pointer -0.13 -0.30). Click it and give the game the time it takes to get
-  #    to the sport's menu — the load runs ~70-80 s on Lavapipe (flyover, then the
-  #    "Table Tennis — Match / ?" menu, where the hand sits on Match at the same pointer).
+  # Wait for the screen to change from the reference shot (a menu opened, a dialog came
+  # up, the court loaded). Prints the verdict in CHANGED. A pointer move does not count.
+  wait_change() {  # wait_change <ref.ppm> <timeout seconds>
+    local ref=$1 limit=$2 waited=0 out
+    CHANGED=same
+    while [ "$waited" -lt "$limit" ]; do
+      snap poll-c.ppm
+      out=$(python3 scripts/screen-state.py "$ref" "$HERE/smoke/poll-c.ppm" --compare 2>/dev/null | head -1)
+      if [ "${out%% *}" = changed ]; then
+        CHANGED=changed
+        route "screen changed after ${waited}s (${out#* })"
+        return 0
+      fi
+      sleep 4
+      waited=$((waited + 5))
+    done
+    route "screen unchanged after ${limit}s"
+    return 1
+  }
+
+  # Point, click, and wait for the screen to change; try again if it did not. On the
+  # software renderer a screen can take a long time to accept input (Select a Mii took a
+  # full minute) and a click sent during a load can be dropped, so a person would click
+  # again. The reference shot is taken before the pointer moves.
+  click_until() {  # click_until <label> <pointer x> <pointer y> <tries> <wait each>
+    local label=$1 px=$2 py=$3 tries=$4 each=$5 attempt
+    snap "poll-ref.ppm"
+    for attempt in $(seq 1 "$tries"); do
+      printf 'pointer %s %s\n' "$px" "$py" >&9
+      route "$label: pointer $px $py (try $attempt)"
+      sleep 3
+      echo "press a" >&9
+      route "$label: click (try $attempt)"
+      wait_change "$HERE/smoke/poll-ref.ppm" "$each" && return 0
+    done
+    return 1
+  }
+
+  # 3. The sport select screen loads with an island flyover, then the 12 sport tiles. The
+  #    hand rests on Table Tennis at pointer -0.13 -0.30. Let the flyover finish, then
+  #    click Table Tennis; the sport's load runs ~70-80 s before its menu shows.
   sleep 8
   shot "sport select"
-  echo "pointer -0.13 -0.30" >&9
-  route "pointer -0.13 -0.30 (Table Tennis tile)"
-  sleep 3
-  shot "hover tennis"
-  echo "press a" >&9
-  route "click Table Tennis"
-  sleep 80
+  sleep 55
+  shot "sport tiles"
+  click_until "Table Tennis" -0.13 -0.30 4 30
   shot "tennis menu"
-  # 4. Click Match (the hand sits on it), wait for the how-to card ("Score 6 points first
-  #    to win... OK (A)"), confirm it, and on Select Players the hand sits on "1 player"
-  #    at pointer -0.52 -0.20 (measured map (306,244)+(352,190)*pointer): click it, clear
-  #    the "no Mii characters" note (two A's) and land on Select a Mii.
-  echo "press a" >&9
-  route "click Match"
-  sleep 35
-  echo "pointer -0.52 -0.20" >&9
-  route "pointer -0.52 -0.20 (1 player tile)"
-  sleep 3
+  # 4. The "Table Tennis — Match / ?" menu has the hand on Match at the same pointer.
+  #    Click Match, confirm the how-to card, pick 1 player on Select Players
+  #    (pointer -0.52 -0.20), clear the "no Mii characters" note and land on Select a Mii.
+  click_until "Match" -0.13 -0.30 3 30
   shot "how-to"
-  echo "press a" >&9
-  route "press a (how-to OK)"
-  sleep 8
+  click_until "how-to OK" -0.52 -0.20 3 20
   shot "select players"
-  echo "press a" >&9
-  route "click 1 player"
-  sleep 8
+  click_until "1 player" -0.52 -0.20 3 20
   shot "after 1 player"
-  echo "press a" >&9
-  route "press a (mii note OK)"
-  sleep 10
+  click_until "Mii note OK" -0.52 -0.20 3 15
   shot "select a mii"
-  # 5. Select a Mii: the fingertip map is (306,244)+(352,190)*pointer, so pointer -0.22
-  #    -0.20 lands on the first Mii face (col 2, row 1). Click it: the game warns "If you
-  #    select this Mii, your data will not be saved" with Back / Continue; Continue is at
-  #    (350,390) -> pointer 0.17 0.74. Click Continue.
-  sleep 30
-  echo "pointer -0.22 -0.20" >&9
-  route "pointer -0.22 -0.20 (first Mii)"
-  sleep 4
-  shot "hover first mii"
-  echo "press a" >&9
-  route "click the Mii"
-  sleep 8
+  # 5. Select a Mii: pointer -0.22 -0.20 lands on the first Mii face (measured map
+  #    (306,244)+(352,190)*pointer). Clicking it opens the "data will not be saved"
+  #    warning: Continue is at (350,390) -> pointer 0.17 0.74, Back is to its left.
+  click_until "first Mii" -0.22 -0.20 6 25
   shot "mii warning"
-  echo "pointer 0.17 0.74" >&9
-  route "pointer 0.17 0.74 (Continue)"
-  sleep 4
-  shot "hover continue"
-  echo "press a" >&9
-  route "click Continue"
-  sleep 12
+  click_until "Continue" 0.17 0.74 3 20
   shot "after continue"
-  # 6. Back on Select Players: the OK button (the blue OK! on the remote in the right
-  #    panel) is at (450,220) -> pointer 0.41 -0.13. Click it and let the match load.
-  # 7. The match. The load runs up to 80 s on Lavapipe and the game queues presses made
-  #    during it, so wait first, then keep swinging on the buttons for two minutes: every
-  #    press is a real gyro + accel swing (runtime-extra/wsr_swing.c) and A serves too.
-  #    Two photographs 4 s apart every fourth round say whether the court is alive.
-  echo "pointer 0.41 -0.13" >&9
-  route "pointer 0.41 -0.13 (OK)"
-  sleep 4
-  shot "hover ok"
-  echo "press a" >&9
-  route "click OK"
-  sleep 45
+  # 6. Back on Select Players: the OK! button (the blue OK! on the remote in the right
+  #    panel) is at (450,220) -> pointer 0.41 -0.13. Click it and the match loads.
+  click_until "OK" 0.41 -0.13 4 30
   shot "after ok"
+  # 7. The match. Keep swinging on the buttons for two minutes: every press is a real
+  #    gyro + accel swing (runtime-extra/wsr_swing.c) and A serves too. Two photographs
+  #    4 s apart every fourth round say whether the court is alive (moving).
+  sleep 20
   moving_seen=0
   for round in $(seq 1 14); do
     case $((round % 4)) in
@@ -285,13 +292,14 @@ route "run ${GITHUB_RUN_NUMBER:-local} commit ${GITHUB_SHA:-none}"
   route "play final: $now"
   [ "${now%% *}" = moving ] && moving_seen=1
   route "gameplay: moving_seen=$moving_seen"
+  echo "moving_seen=$moving_seen" > "$HERE/smoke/gameplay.txt"
   echo "power" >&9; route "power"
 ) &
 WRITER_PID=$!
 
 # Wait for the writer (the route takes a few minutes after the watch loop) but not for
 # ever: the writer is bounded by its own deadlines, and this is the belt to that.
-WRITER_DEADLINE=$((SECONDS + WATCH_DEADLINE + 600))
+WRITER_DEADLINE=$((SECONDS + WATCH_DEADLINE + 1200))
 while kill -0 "$WRITER_PID" 2>/dev/null && [ "$SECONDS" -lt "$WRITER_DEADLINE" ]; do sleep 2; done
 kill -9 "$WRITER_PID" 2>/dev/null || true
 wait "$WRITER_PID" 2>/dev/null || true
