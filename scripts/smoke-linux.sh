@@ -4,6 +4,11 @@
 # swings) and photographs every gate. The runtime recreates its pipe itself (unlink +
 # mkfifo), so the writer connects only after the pipe appears.
 #
+# v25 — v24's adaptive waits, but the Select a Mii → warning → Continue → OK stretch is a
+# cycle of pointer+A pairs instead of one click per screen: the screens there are so slow
+# that a click lands on the screen before (run 45's Continue clicks hit Select a Mii), and
+# every tap is held 2 s so a frame running at 1 fps cannot miss it.
+#
 # v24 — v23 with adaptive waits: every click is followed by a wait until the screen
 # actually changes (screen-state.py --compare, two 12x9 thumbnails), retried if it does not.
 # The fixed sleeps it replaces were what failed: on the software renderer Select a Mii took
@@ -89,8 +94,9 @@ route "run ${GITHUB_RUN_NUMBER:-local} commit ${GITHUB_SHA:-none}"
   shot() { printf 'shot %s/smoke/shot-%02d.ppm\n' "$HERE" "$n" >&9; route "shot $n ($1)"; n=$((n + 1)); }
   key() { echo "press $1" >&9; route "press $1"; sleep "${2:-4}"; }
   # A press held long enough for the game to see it: on the software renderer the game can be
-  # down to a few frames a second, and a tap shorter than a frame is missed.
-  tap() { echo "hold $1" >&9; sleep 0.6; echo "release $1" >&9; route "tap $1"; }
+  # down to a frame every second or two (Mii screens), and a tap shorter than a frame is
+  # missed. Two seconds down, then up, then a moment before anything else.
+  tap() { echo "hold $1" >&9; sleep 2; echo "release $1" >&9; sleep 0.5; route "tap $1"; }
 
   # A photograph into a fixed file, waiting until the runtime has written all of it.
   snap() {  # snap <name>: leaves the path in SNAP
@@ -239,31 +245,36 @@ route "run ${GITHUB_RUN_NUMBER:-local} commit ${GITHUB_SHA:-none}"
   click_until "Table Tennis" -0.13 -0.30 4 30
   shot "tennis menu"
   # 4. The "Table Tennis — Match / ?" menu has the hand on Match at the same pointer.
-  #    Click Match, confirm the how-to card, pick 1 player on Select Players
-  #    (pointer -0.52 -0.20), clear the "no Mii characters" note and land on Select a Mii.
+  #    Click Match, confirm the how-to card and pick 1 player on Select Players
+  #    (pointer -0.52 -0.20).
   click_until "Match" -0.13 -0.30 3 30
   shot "how-to"
   click_until "how-to OK" -0.52 -0.20 3 20
   shot "select players"
   click_until "1 player" -0.52 -0.20 3 20
   shot "after 1 player"
-  click_until "Mii note OK" -0.52 -0.20 3 15
-  shot "select a mii"
-  # 5. Select a Mii: pointer -0.22 -0.20 lands on the first Mii face (measured map
-  #    (306,244)+(352,190)*pointer). Clicking it opens the "data will not be saved"
-  #    warning: Continue is at (350,390) -> pointer 0.17 0.74, Back is to its left.
-  click_until "first Mii" -0.22 -0.20 6 25
-  shot "mii warning"
-  click_until "Continue" 0.17 0.74 3 20
-  shot "after continue"
-  # 6. Back on Select Players: the OK! button (the blue OK! on the remote in the right
-  #    panel) is at (450,220) -> pointer 0.41 -0.13. Click it and the match loads.
-  click_until "OK" 0.41 -0.13 4 30
-  shot "after ok"
+  # 5-6. Select a Mii → "data will not be saved" → Continue → OK on Select Players → the
+  #    match load. This stretch is the slowest on the software renderer (one A press took
+  #    about a minute to be noticed) and a single click per screen kept landing on the
+  #    previous screen. So the four pointer+A pairs that matter here are played in a cycle
+  #    — 1 player / the "no Mii characters" note, the first Mii face at pointer -0.22 -0.20,
+  #    Continue on the warning at 0.17 0.74 and OK on Select Players at 0.41 -0.13 — again
+  #    and again with a photograph after each round, until the match's own screen is up.
+  cycle_coords=("-0.52 -0.20" "-0.22 -0.20" "0.17 0.74" "0.41 -0.13")
+  cycle_labels=("1 player or the Mii note" "first Mii face" "Continue on the warning" "OK on Select Players")
+  for round in $(seq 1 12); do
+    for i in 0 1 2 3; do
+      printf 'pointer %s\n' "${cycle_coords[$i]}" >&9
+      sleep 2
+      tap a
+      route "select cycle $round: pointer ${cycle_coords[$i]} + A (${cycle_labels[$i]})"
+    done
+    shot "select cycle $round"
+  done
   # 7. The match. Keep swinging on the buttons for two minutes: every press is a real
   #    gyro + accel swing (runtime-extra/wsr_swing.c) and A serves too. Two photographs
   #    4 s apart every fourth round say whether the court is alive (moving).
-  sleep 20
+  sleep 10
   moving_seen=0
   for round in $(seq 1 14); do
     case $((round % 4)) in
