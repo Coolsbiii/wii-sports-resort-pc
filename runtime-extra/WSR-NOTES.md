@@ -111,3 +111,13 @@ for Wii Sports or Wii Sports Resort, so a run has to pick the second one on the 
   game to find no Miis and either offer the default one or ask for one.
 - `recomp/tools/autoplay/autoplay.py look|explore|setup` is upstream's own picture-driven driver
   (needs macOS text recognition for `explore`; `look` only photographs).
+
+## The play test's route (`scripts/smoke-linux.sh` v8)
+
+- The opening film runs about 4½ minutes on Lavapipe before the title screen appears, and the title
+  only takes **A and B together** ("Press A and B together"). So the smoke photographs the game every
+  few seconds and runs `scripts/screen-state.py` on two shots 5 s apart: `title` means the lower band
+  is mostly the title's pale panel and the picture has stopped changing. It then holds A and B
+  together, photographs the sport map, clicks a 3×3 pointer grid across it and swings on the buttons.
+- `route.txt` records every command and what the screen looked like; `screens.txt` classifies every
+  saved shot. Both go to the `playtest` release with the PNGs.

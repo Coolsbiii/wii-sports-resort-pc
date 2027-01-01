@@ -40,6 +40,7 @@ still open is at the end of this file.
 | `scripts/patch-runtime.py` | Runtime patches carried by this repo — see `runtime-extra/WSR-NOTES.md` |
 | `scripts/smoke-linux.sh` | CI play test: boots the built game under Xvfb + lavapipe, drives it on the control pipe, watches the screen with `scripts/screen-state.py` until the title is up, saves PNGs + `fps.txt` (`docs/PLAYTEST.md`) |
 | `scripts/controllers.ini` | The shipped keyboard + mouse preset — MotionPlus on for all four players |
+| `scripts/screen-state.py` | Reads a shot (PPM or PNG) and says whether it is the title screen — the play test waits for the title with it instead of timing the opening film |
 | `scripts/launcher/` | Launcher: a home screen with one big Play button, picture quality and full screen; sound, MotionPlus, remotes, swing profile, frame rate and saves under More settings |
 | `runtime-extra/` | HD texture loader (`hd_textures.c`), `HD-TEXTURES.md`, `WSR-CONTROLS.md`, `WSR-NOTES.md` |
 | `scripts/saves.py`, `saves-cli.ps1`, `Saves.ps1` | Save tool: list, timestamped backups, restore, start from a backup or a fresh Wii save |
