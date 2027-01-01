@@ -4,13 +4,13 @@
 # swings) and photographs every gate. The runtime recreates its pipe itself (unlink +
 # mkfifo), so the writer connects only after the pipe appears.
 #
-# v15 — watches the opening: the skydive film runs about four minutes on the software
+# v16 — watches the opening: the skydive film runs about four minutes on the software
 # renderer, so the script photographs the game every few seconds and asks screen-state.py
 # whether the picture is moving, still, or the title screen itself ("Press A and B
 # together", matched against a thumbnail of it). On the title it holds A and B together,
 # photographs the sport select screen, clicks Table Tennis, waits out the load, clicks
-# Match on the sport's menu, walks the menus with A and swings on the buttons — each press
-# a real gyro + accel gesture from runtime-extra/wsr_swing.c.
+# Match, picks 1 player on Select Players, walks the menus with A and swings on the
+# buttons — each press a real gyro + accel gesture from runtime-extra/wsr_swing.c.
 set -uo pipefail
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -174,13 +174,22 @@ route() { echo "$(date +%s) $*" >> smoke/route.txt; }
   route "click Table Tennis"
   sleep 80
   shot "tennis menu"
-  # 4. Click Match with the hand on it (the pointer stays at -0.13 -0.30), then A through
-  #    whatever follows (Mii, difficulty, tips, the match), a picture each step.
+  # 4. Click Match (the hand sits on it), wait ~35 s for the Select Players screen (the
+  #    hand rests on "2 players"), move the pointer left onto "1 player", photograph the
+  #    hover, click it, then A through what follows (Mii, difficulty, tips, the match).
   echo "press a" >&9
   route "click Match"
-  sleep 15
-  shot "after match"
-  for step in $(seq 1 10); do
+  sleep 35
+  shot "select players"
+  echo "pointer -0.52 -0.20" >&9
+  route "pointer -0.52 -0.20 (1 player tile)"
+  sleep 3
+  shot "hover 1 player"
+  echo "press a" >&9
+  route "click 1 player"
+  sleep 8
+  shot "after 1 player"
+  for step in $(seq 1 8); do
     echo "press a" >&9
     route "press a (step $step)"
     sleep 5
