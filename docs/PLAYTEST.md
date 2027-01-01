@@ -18,8 +18,11 @@ takes input (`WII_RECOMP_CONTROL`), photographs each gate and writes the frame t
    instead. Once the screen changes it moves on.
 4. **The sport select screen.** A 4×3 grid of the twelve sports on the beach: the script
    puts the hand on Table Tennis (`pointer -0.13 -0.30`), photographs the hover, clicks it,
-   then presses A eight times with a picture after each, so whatever the game opens
-   (mode, event, Mii, the match) is on film.
+   and waits the ~25 s the game takes on Lavapipe to load the sport. The next screen asks
+   how many players ("Table Tennis Match — Select Players", hand on 2 players): the script
+   moves the pointer to 1 player (`pointer -0.64 -0.30`), clicks, then presses A ten times
+   with a picture after each, so the Mii pick, the event, the tips and the match itself
+   all land on film.
 5. **Button swings.** Presses A, B, up and down on the remote — each press becomes a real
    gyro + accel gesture in `runtime-extra/wsr_swing.c` — and photographs after each.
 
