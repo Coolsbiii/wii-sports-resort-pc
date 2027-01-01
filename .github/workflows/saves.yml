@@ -69,7 +69,7 @@ jobs:
           done
           for f in shots/*.png; do
             [ -f "$f" ] || continue
-            echo "$(basename "$f"): $(python3 scripts/screen-state.py "$f" --thumb 2>&1 || echo failed)"
+            echo "$(basename "$f"): $(python3 scripts/screen-state.py "$f" --stats 2>&1 | tr '\n' ' ' || echo failed)"
           done
 
       - name: Publish the test output on the playtest release

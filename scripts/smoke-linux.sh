@@ -4,13 +4,12 @@
 # swings) and photographs every gate. The runtime recreates its pipe itself (unlink +
 # mkfifo), so the writer connects only after the pipe appears.
 #
-# v9 — watches the opening: the skydive film runs about four minutes on the software
+# v10 — watches the opening: the skydive film runs about four minutes on the software
 # renderer, so the script photographs the game every few seconds and asks screen-state.py
-# whether the picture is moving or has stopped on a still screen. After the film the screen
-# stills on the "Wii Sports Resort" logo card and the title ("Press A and B together"), so
-# it holds A and B together there, photographs what opens, clicks around the sport map and
-# swings on the buttons — each press a real gyro + accel gesture from
-# runtime-extra/wsr_swing.c.
+# whether the picture is moving, still, or the title screen itself ("Press A and B
+# together", matched against a thumbnail of it). On the title it holds A and B together,
+# photographs what opens, clicks around the sport map and swings on the buttons — each
+# press a real gyro + accel gesture from runtime-extra/wsr_swing.c.
 set -uo pipefail
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -99,7 +98,8 @@ route() { echo "$(date +%s) $*" >> smoke/route.txt; }
   shot "after boot"
 
   # 2. The opening film, then the title sequence. Watch the screen until the film has
-  #    played (moving) and a still title screen answers to A and B together (or to A).
+  #    played (moving pictures) and the title screen itself answers to A and B together.
+  #    A still screen that is not the title (the logo card, a fade) gets a gentle tap.
   seen_motion=0
   advanced=0
   tries=0
@@ -119,10 +119,10 @@ route() { echo "$(date +%s) $*" >> smoke/route.txt; }
       continue
     fi
     if [ "$verdict" = title ]; then
-      # The logo card or the title screen: hold A and B together, let go, look again.
+      # The title screen ("Press A and B together"): hold both, let go, look again.
       echo "hold a" >&9
       echo "hold b" >&9
-      route "hold a + b (title sequence)"
+      route "hold a + b (title screen)"
       sleep 1
       echo "release a" >&9
       echo "release b" >&9
@@ -134,10 +134,30 @@ route() { echo "$(date +%s) $*" >> smoke/route.txt; }
         advanced=1
         break
       fi
+      echo "press a" >&9
+      route "tap a (title stayed)"
+      sleep 3
+      now3=$(screen_now)
+      route "after a: $now3"
+      if [ "${now3%% *}" != title ]; then
+        advanced=1
+        break
+      fi
+      continue
     fi
-    # Not the A+B card, or it stayed put: tap A in case this screen asks for that.
-    echo "press a" >&9
-    route "tap a (still screen)"
+    # A still screen that is not the title screen (the logo card, a fade): tap A, and on
+    # every other pass A and B together, in case it asks for either.
+    if [ $((tries % 2)) -eq 0 ]; then
+      echo "hold a" >&9
+      echo "hold b" >&9
+      sleep 1
+      echo "release a" >&9
+      echo "release b" >&9
+      route "still screen: a + b"
+    else
+      echo "press a" >&9
+      route "still screen: tap a"
+    fi
     sleep 3
   done
   route "watch done: seen_motion=$seen_motion advanced=$advanced tries=$tries"

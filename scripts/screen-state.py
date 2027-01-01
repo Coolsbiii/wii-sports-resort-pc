@@ -10,8 +10,9 @@ a broad pale panel across the lower half.
 Usage:
   screen-state.py SHOT                  -> "title" or "other"
   screen-state.py SHOT LATER-SHOT       -> "moving" (picture changed), "title" (still and
-                                           pale) or "still" (still, not pale)
+                                           the title screen) or "still" (still, not the title)
   ... --stats                           -> also prints pale=<share> changed=<share>
+                                           thumbdist=<0-255 distance to the title screen>
   ... --thumb                           -> prints "thumb <hex>" (a 12x9 grey thumbnail) and
                                            stops: the thumbnail the title match is built from
 Reads the runtime's binary PPM (P6) and the PNG scripts/ppm2png.py writes, stdlib only.
@@ -22,6 +23,18 @@ import zlib
 from pathlib import Path
 
 THUMB_W, THUMB_H = 12, 9
+# The title screen ("Press A and B together") as a 12x9 grey thumbnail: the island photo
+# across the top, the white panel with the logo below it, the remote diagram and the
+# prompt bar at the bottom. Taken from the play test's own shot of that screen.
+TITLE_THUMB = bytes.fromhex(
+    "8b81818da5a5ba8b80959a91aba7a8c7e5d593a2acb7bcb7a2949a9fb29b819e9a969492"
+    "6a689a90847f6f7a707a6971868191a2a2a29999c4bed1b7ebebecb9b0c6c6bfe8e8eaea"
+    "ebecedb49dac9eafc4bbe9eaafb1b0afacaba9acb9bbb5ac818384847a7571719bb77b72"
+)
+# How far (mean grey levels, 0-255) another screen may be from the title's thumbnail and
+# still count as the title. The logo card, the boot notices and the film's sky sit far
+# above this (25 and more); the title's small moving hand and skydivers sit under it.
+TITLE_TOLERANCE = 12.0
 
 
 def read_ppm(data):
@@ -170,20 +183,22 @@ def main(argv):
         print("thumb " + "".join(f"{v:02x}" for v in thumbnail(*shots[0])))
         return
     pale = pale_fraction(*shots[0])
+    thumb = thumbnail(*shots[0])
+    dist = sum(abs(a - b) for a, b in zip(thumb, TITLE_THUMB)) / len(TITLE_THUMB)
     if len(shots) > 1:
         changed = changed_fraction(shots[0], shots[1])
         if changed > 0.12:
             verdict = "moving"
-        elif pale >= 0.38:
+        elif dist <= TITLE_TOLERANCE:
             verdict = "title"
         else:
             verdict = "still"
     else:
         changed = 0.0
-        verdict = "title" if pale >= 0.38 else "other"
+        verdict = "title" if dist <= TITLE_TOLERANCE else "other"
     print(verdict)
     if stats:
-        print(f"pale={pale:.2f} changed={changed:.2f}")
+        print(f"pale={pale:.2f} changed={changed:.2f} thumbdist={dist:.1f}")
 
 
 if __name__ == "__main__":
