@@ -4,7 +4,7 @@
 # swings) and photographs every gate. The runtime recreates its pipe itself (unlink +
 # mkfifo), so the writer connects only after the pipe appears.
 #
-# v19 — watches the opening: the skydive film runs about four minutes on the software
+# v20 — watches the opening: the skydive film runs about four minutes on the software
 # renderer, so the script photographs the game every few seconds and asks screen-state.py
 # whether the picture is moving, still, or the title screen itself ("Press A and B
 # together", matched against a thumbnail of it). On the title it holds A and B together,
@@ -198,17 +198,19 @@ route() { echo "$(date +%s) $*" >> smoke/route.txt; }
   route "press a (mii note OK)"
   sleep 10
   shot "select a mii"
-  # 5. Select a Mii: it loads slowly and the hand rests on the first (blank) slot at
-  #    pointer -0.52 -0.20. Wait 40 s, pick it (three A presses, a shot each): the game
-  #    asks "If you select this Mii, your data will not be saved" with Back / Continue.
-  #    Move the hand onto Continue at (365,385) — pointer 0.17 0.74 — and click it.
-  sleep 40
-  for pick in 1 2 3; do
-    echo "press a" >&9
-    route "pick the Mii ($pick)"
-    sleep 8
-    shot "pick $pick"
-  done
+  # 5. Select a Mii: the fingertip map is (306,244)+(352,190)*pointer, so pointer -0.22
+  #    -0.20 lands on the first Mii face (col 2, row 1). Click it: the game warns "If you
+  #    select this Mii, your data will not be saved" with Back / Continue; Continue is at
+  #    (350,390) -> pointer 0.17 0.74. Click Continue.
+  sleep 30
+  echo "pointer -0.22 -0.20" >&9
+  route "pointer -0.22 -0.20 (first Mii)"
+  sleep 4
+  shot "hover first mii"
+  echo "press a" >&9
+  route "click the Mii"
+  sleep 8
+  shot "mii warning"
   echo "pointer 0.17 0.74" >&9
   route "pointer 0.17 0.74 (Continue)"
   sleep 4
@@ -217,11 +219,10 @@ route() { echo "$(date +%s) $*" >> smoke/route.txt; }
   route "click Continue"
   sleep 12
   shot "after continue"
-  # 6. Back on Select Players with the Mii set: the OK button (the remote with "OK!" in
-  #    the right-hand panel) is at (485,225) -> pointer 0.51 -0.10. Click it and give the
-  #    match time to load, then swing on the buttons.
-  echo "pointer 0.51 -0.10" >&9
-  route "pointer 0.51 -0.10 (OK button)"
+  # 6. Back on Select Players: the OK button (the blue OK! on the remote in the right
+  #    panel) is at (450,220) -> pointer 0.41 -0.13. Click it and let the match load.
+  echo "pointer 0.41 -0.13" >&9
+  route "pointer 0.41 -0.13 (OK)"
   sleep 4
   shot "hover ok"
   echo "press a" >&9
