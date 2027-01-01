@@ -112,12 +112,16 @@ for Wii Sports or Wii Sports Resort, so a run has to pick the second one on the 
 - `recomp/tools/autoplay/autoplay.py look|explore|setup` is upstream's own picture-driven driver
   (needs macOS text recognition for `explore`; `look` only photographs).
 
-## The play test's route (`scripts/smoke-linux.sh` v8)
+## The play test's route (`scripts/smoke-linux.sh` v9)
 
-- The opening film runs about 4½ minutes on Lavapipe before the title screen appears, and the title
-  only takes **A and B together** ("Press A and B together"). So the smoke photographs the game every
-  few seconds and runs `scripts/screen-state.py` on two shots 5 s apart: `title` means the lower band
-  is mostly the title's pale panel and the picture has stopped changing. It then holds A and B
-  together, photographs the sport map, clicks a 3×3 pointer grid across it and swings on the buttons.
+- The opening film runs about four minutes on Lavapipe (the game drops to ~0.4× speed) and
+  ignores input while it plays. After it, the game shows the "Wii Sports Resort" logo card
+  (it reads `Sports2.dat` and `banner.bin` there) and then the title screen, which only
+  takes **A and B together** ("Press A and B together").
+- So the smoke photographs the game every few seconds and runs `scripts/screen-state.py` on
+  two shots 4 s apart: `moving` = the film, `title` = a still, pale screen (a notice, the
+  logo card or the title). It taps A through the boot notices, then holds A and B together
+  (and taps A) on every still title screen until the screen changes, photographs what
+  opened, clicks a 3×3 pointer grid across it and swings on the buttons.
 - `route.txt` records every command and what the screen looked like; `screens.txt` classifies every
   saved shot. Both go to the `playtest` release with the PNGs.

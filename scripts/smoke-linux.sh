@@ -4,11 +4,13 @@
 # swings) and photographs every gate. The runtime recreates its pipe itself (unlink +
 # mkfifo), so the writer connects only after the pipe appears.
 #
-# v8 — watches the opening: the skydive film runs about 270 s on the software renderer, so
-# the script photographs the game every few seconds and asks screen-state.py whether the
-# title screen ("Press A and B together") is up. When it is, it holds A and B together, then
-# photographs the sport map and clicks around it, then swings on the buttons — each press is
-# a real gyro + accel gesture from runtime-extra/wsr_swing.c.
+# v9 — watches the opening: the skydive film runs about four minutes on the software
+# renderer, so the script photographs the game every few seconds and asks screen-state.py
+# whether the picture is moving or has stopped on a still screen. After the film the screen
+# stills on the "Wii Sports Resort" logo card and the title ("Press A and B together"), so
+# it holds A and B together there, photographs what opens, clicks around the sport map and
+# swings on the buttons — each press a real gyro + accel gesture from
+# runtime-extra/wsr_swing.c.
 set -uo pipefail
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -76,60 +78,76 @@ route() { echo "$(date +%s) $*" >> smoke/route.txt; }
     done
   }
 
-  # Look at the screen: two photographs 5 s apart; prints "title ..." when it is the title.
+  # Look at the screen: two photographs 4 s apart. Prints "<verdict> pale=.. changed=.."
+  # where the verdict is moving (the film), title (still and pale: a notice, the logo card
+  # or "Press A and B together") or still (stopped, not pale).
   screen_now() {
     snap poll-a.ppm
-    sleep 5
+    sleep 4
     snap poll-b.ppm
-    local out state
+    local out verdict
     out=$(python3 scripts/screen-state.py "$HERE/smoke/poll-a.ppm" "$HERE/smoke/poll-b.ppm" --stats 2>/dev/null | tr '\n' ' ')
-    state=${out##* }
-    [ "$state" = title ] || state=other
-    echo "$state ${out% *}"
+    verdict=${out%% *}
+    [ -n "$verdict" ] || verdict=unknown
+    echo "$verdict ${out#* }"
   }
 
-  # 1. Boot: the strap notice, the MotionPlus notice, the save prompt. Tap A through them.
-  sleep 10
+  # 1. Boot: the health notice and the wrist strap notice. Tap A through them.
+  sleep 8
   shot boot
-  for step in 1 2 3; do key a 5; done
+  for step in 1 2 3 4 5 6; do key a 4; done
   shot "after boot"
 
-  # 2. The opening skydive film. Photograph it every few seconds until the title screen
-  #    ("Press A and B together") is up, tapping A along the way in case a prompt shows.
-  found=0
-  for try in $(seq 1 45); do
+  # 2. The opening film, then the title sequence. Watch the screen until the film has
+  #    played (moving) and a still title screen answers to A and B together (or to A).
+  seen_motion=0
+  advanced=0
+  tries=0
+  while [ "$tries" -lt 90 ]; do
+    tries=$((tries + 1))
     now=$(screen_now)
-    route "watch $try: $now"
-    if [ "${now%% *}" = title ]; then found=1; break; fi
+    verdict=${now%% *}
+    route "watch $tries: $now"
+    if [ "$verdict" = moving ]; then
+      seen_motion=1
+      continue
+    fi
+    if [ "$seen_motion" = 0 ]; then
+      # A boot notice before the film: A moves it on.
+      echo "press a" >&9
+      sleep 2
+      continue
+    fi
+    if [ "$verdict" = title ]; then
+      # The logo card or the title screen: hold A and B together, let go, look again.
+      echo "hold a" >&9
+      echo "hold b" >&9
+      route "hold a + b (title sequence)"
+      sleep 1
+      echo "release a" >&9
+      echo "release b" >&9
+      sleep 4
+      shot "title $tries"
+      now2=$(screen_now)
+      route "after a+b: $now2"
+      if [ "${now2%% *}" != title ]; then
+        advanced=1
+        break
+      fi
+    fi
+    # Not the A+B card, or it stayed put: tap A in case this screen asks for that.
     echo "press a" >&9
+    route "tap a (still screen)"
+    sleep 3
   done
-  if [ "$found" = 1 ]; then
-    route "title screen seen"
-  else
-    route "title screen NOT seen, carrying on"
-  fi
-  shot "title"
+  route "watch done: seen_motion=$seen_motion advanced=$advanced tries=$tries"
 
-  # 3. The title asks for A and B together. Hold both, let go, then look again.
-  for try in 1 2 3; do
-    echo "hold a" >&9
-    echo "hold b" >&9
-    route "hold a + b (the title's Press A and B together)"
-    sleep 1
-    echo "release a" >&9
-    echo "release b" >&9
-    sleep 6
-    shot "after-ab"
-    now=$(screen_now)
-    route "after a+b try $try: $now"
-    if [ "${now%% *}" != title ]; then break; fi
-  done
-
-  # 4. The sport map: photograph it, move the pointer across it, click A at each spot and
+  # 3. What the title opened: photograph it, point across it, click A at each spot and
   #    photograph what opens.
-  shot "map"
-  for gy in -0.30 0.00 0.30; do
-    for gx in -0.40 0.00 0.40; do
+  sleep 6
+  shot "after title"
+  for gy in -0.45 0.00 0.45; do
+    for gx in -0.60 0.00 0.60; do
       echo "pointer $gx $gy" >&9
       route "pointer $gx $gy"
       sleep 2
@@ -140,7 +158,7 @@ route() { echo "$(date +%s) $*" >> smoke/route.txt; }
     done
   done
 
-  # 5. Swing on the buttons: A forehand, B backhand, up and down for the pitch swings.
+  # 4. Swing on the buttons: A forehand, B backhand, up and down for the pitch swings.
   for swing in a b up down a b; do
     echo "press $swing" >&9
     route "button swing $swing"

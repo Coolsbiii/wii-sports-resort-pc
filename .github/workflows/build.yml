@@ -76,9 +76,10 @@ jobs:
       - name: Build the HD texture pack
         continue-on-error: true
         run: |
-          # The textures the smoke run decoded, upscaled 2x into a Dolphin-named pack.
+          # The textures the smoke run decoded, upscaled 2x into a Dolphin-named pack, plus
+          # a numbered contact sheet of the small ones (the button icons among them).
           python3 -m pip install --quiet pillow || true
-          python3 scripts/make-hd-pack.py smoke/textures-dump hd-pack 2 || true
+          python3 scripts/make-hd-pack.py smoke/textures-dump hd-pack 2 --sheet || true
           ls -la hd-pack 2>/dev/null || true
 
       - name: Publish the HD texture pack
@@ -90,6 +91,9 @@ jobs:
           gh release view hd-pack >/dev/null 2>&1 || gh release create hd-pack --title "HD texture pack" \
             --notes "RZTE01 HD textures, upscaled 2x from the pixels the game itself decodes. Unzip into play/mods/textures (or copy the RZTE01 folder there) — runtime-extra/HD-TEXTURES.md. Built in CI from your own disc's data: for your own use."
           gh release upload hd-pack hd-pack/RZTE01-hd.zip --clobber || true
+          for extra in hd-pack/RZTE01-sheet.png hd-pack/RZTE01-sheet.txt; do
+            [ -f "$extra" ] && { gh release upload hd-pack "$extra" --clobber || true; }
+          done
 
       - name: Publish the play test pictures
         if: always() && github.event_name != 'pull_request'

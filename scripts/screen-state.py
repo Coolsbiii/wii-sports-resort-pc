@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
-"""Reads a runtime shot and says which screen it is: the title screen, or something else.
+"""Reads runtime shots and says what the screen is doing, for the CI play test.
 
-The play test photographs the game every few seconds while the opening skydive plays, so
-it can press A and B together the moment the title screen ("Press A and B together") is up
-instead of guessing how long the film runs. The title has one thing no scene of the opening
-has: a broad pale panel across the lower half, the logo and the prompt lying on it. Two
-shots a few seconds apart must agree and must have stopped moving, because the opening is
-all motion.
+The play test photographs the game every few seconds while the opening film plays. Two
+shots a few seconds apart say whether the picture is moving (the film), or has stopped on
+a still screen. A still screen that is mostly pale is the title sequence: the boot notices,
+the "Wii Sports Resort" logo card and the title screen ("Press A and B together") all have
+a broad pale panel across the lower half.
 
-Usage: screen-state.py SHOT [LATER-SHOT] [--stats]   prints "title" or "other"
+Usage:
+  screen-state.py SHOT                  -> "title" or "other"
+  screen-state.py SHOT LATER-SHOT       -> "moving" (picture changed), "title" (still and
+                                           pale) or "still" (still, not pale)
+  ... --stats                           -> also prints pale=<share> changed=<share>
 Reads the runtime's binary PPM (P6) and the PNG scripts/ppm2png.py writes, stdlib only.
 """
 import struct
@@ -142,14 +145,20 @@ def main(argv):
         raise SystemExit("usage: screen-state.py SHOT [LATER-SHOT] [--stats]")
     shots = [read_shot(f) for f in files[:2]]
     pale = pale_fraction(*shots[0])
-    changed = changed_fraction(shots[0], shots[1]) if len(shots) > 1 else 0.0
-    # The panel fills well over a third of that band on the title; an outdoor scene of the
-    # opening (sky, sea, island, falling players) stays well under a third. The title has
-    # also stopped moving, where the opening film changes most of the picture in 5 seconds.
-    is_title = pale >= 0.38 and changed <= 0.10
+    if len(shots) > 1:
+        changed = changed_fraction(shots[0], shots[1])
+        if changed > 0.12:
+            verdict = "moving"
+        elif pale >= 0.38:
+            verdict = "title"
+        else:
+            verdict = "still"
+    else:
+        changed = 0.0
+        verdict = "title" if pale >= 0.38 else "other"
+    print(verdict)
     if stats:
         print(f"pale={pale:.2f} changed={changed:.2f}")
-    print("title" if is_title else "other")
 
 
 if __name__ == "__main__":

@@ -6,16 +6,18 @@ takes input (`WII_RECOMP_CONTROL`), photographs each gate and writes the frame t
 
 ## What it does
 
-1. **Boot.** Taps A through the strap notice, the MotionPlus screen and the save prompt.
-2. **The opening skydive.** The film runs about 4½ minutes on the software renderer, so the
-   script photographs the game every few seconds (two pictures 5 s apart) and asks
-   `scripts/screen-state.py` whether the title screen ("Press A and B together") is up — it
-   looks for the title's pale panel and for a picture that has stopped moving — instead of
-   guessing how long the film takes.
-3. **The title.** Holds A and B together (the title only takes both at once), lets go, and
-   looks again until the screen has changed.
-4. **The sport map.** Photographs the map, moves the pointer over a 3×3 grid across it,
-   clicks A at each spot and photographs what each click opens.
+1. **Boot.** Taps A through the health notice and the wrist strap notice.
+2. **The opening film.** It runs about four minutes on the software renderer (the game
+   drops to about 0.4× speed), and any input is ignored while it plays. So the script
+   photographs the game every few seconds (two pictures 4 s apart) and asks
+   `scripts/screen-state.py` what is happening: `moving` is the film; a still pale screen
+   is the title sequence — the "Wii Sports Resort" logo card, then the title screen
+   ("Press A and B together").
+3. **The title.** On a still title screen it holds A and B together, lets go and looks
+   again, with an A tap in between in case the screen asks for that instead. Once the
+   screen changes it moves on.
+4. **The sport map.** Photographs what opened, moves the pointer over a 3×3 grid across
+   it, clicks A at each spot and photographs what each click opens.
 5. **Button swings.** Presses A, B, up and down on the remote — each press becomes a real
    gyro + accel gesture in `runtime-extra/wsr_swing.c` — and photographs after each.
 
@@ -25,10 +27,10 @@ takes input (`WII_RECOMP_CONTROL`), photographs each gate and writes the frame t
   screen looked like), `fps.txt`, `run.log`, `textures.txt`, `screens.txt`;
 - the `smoke-linux` artifact on the run.
 
-`route.txt` is the script's own log of what it sent (`pointer 0.40 -0.30`, `press a`,
-`watch 12: other pale=0.12 changed=0.51`); the shots are named in the same order, so a step
-in the route and a picture line up. `screens.txt` lists what `screen-state.py` made of each
-saved shot.
+`route.txt` is the script's own log of what it sent (`pointer 0.60 -0.45`, `press a`,
+`watch 12: moving pale=0.12 changed=0.51`, `after a+b: still pale=0.20 changed=0.44`); the
+shots are named in the same order, so a step in the route and a picture line up.
+`screens.txt` lists what `screen-state.py` made of each saved shot.
 
 ## A slow lens, not a benchmark
 
