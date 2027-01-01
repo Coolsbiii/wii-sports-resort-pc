@@ -12,12 +12,16 @@ Usage:
   screen-state.py SHOT LATER-SHOT       -> "moving" (picture changed), "title" (still and
                                            pale) or "still" (still, not pale)
   ... --stats                           -> also prints pale=<share> changed=<share>
+  ... --thumb                           -> prints "thumb <hex>" (a 12x9 grey thumbnail) and
+                                           stops: the thumbnail the title match is built from
 Reads the runtime's binary PPM (P6) and the PNG scripts/ppm2png.py writes, stdlib only.
 """
 import struct
 import sys
 import zlib
 from pathlib import Path
+
+THUMB_W, THUMB_H = 12, 9
 
 
 def read_ppm(data):
@@ -138,12 +142,33 @@ def changed_fraction(a, b):
     return changed / total if total else 1.0
 
 
+def thumbnail(width, height, rgb):
+    """A 12x9 grey thumbnail: each cell the average luma of its block of the picture."""
+    out = []
+    for ty in range(THUMB_H):
+        y0, y1 = ty * height // THUMB_H, (ty + 1) * height // THUMB_H
+        for tx in range(THUMB_W):
+            x0, x1 = tx * width // THUMB_W, (tx + 1) * width // THUMB_W
+            total = count = 0
+            for y in range(y0, y1, 2):
+                row = y * width * 3
+                for x in range(x0, x1, 2):
+                    at = row + x * 3
+                    total += (299 * rgb[at] + 587 * rgb[at + 1] + 114 * rgb[at + 2]) // 1000
+                    count += 1
+            out.append(total // count if count else 0)
+    return out
+
+
 def main(argv):
     stats = "--stats" in argv
     files = [a for a in argv[1:] if not a.startswith("--")]
     if not files:
-        raise SystemExit("usage: screen-state.py SHOT [LATER-SHOT] [--stats]")
+        raise SystemExit("usage: screen-state.py SHOT [LATER-SHOT] [--stats] [--thumb]")
     shots = [read_shot(f) for f in files[:2]]
+    if "--thumb" in argv:
+        print("thumb " + "".join(f"{v:02x}" for v in thumbnail(*shots[0])))
+        return
     pale = pale_fraction(*shots[0])
     if len(shots) > 1:
         changed = changed_fraction(shots[0], shots[1])

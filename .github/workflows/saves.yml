@@ -58,6 +58,20 @@ jobs:
       - name: Test the save tool
         run: bash scripts/test-saves.sh 2>&1 | tee savestest.txt
 
+      - name: Print the screen-state thumbnails of the play test shots
+        run: |
+          # The 12x9 grey thumbnails the title-screen match is built from, for a few known
+          # pictures on the playtest release (shot-21 is the title screen of an older run).
+          mkdir -p shots
+          for n in 01 04 13 14 15 19 21; do
+            curl -fsSL -o "shots/shot-$n.png" \
+              "https://github.com/Coolsbiii/wii-sports-resort-pc/releases/download/playtest/shot-$n.png" || true
+          done
+          for f in shots/*.png; do
+            [ -f "$f" ] || continue
+            echo "$(basename "$f"): $(python3 scripts/screen-state.py "$f" --thumb 2>&1 || echo failed)"
+          done
+
       - name: Publish the test output on the playtest release
         if: always()
         env:
