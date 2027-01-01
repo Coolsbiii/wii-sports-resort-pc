@@ -1,11 +1,12 @@
-# Wii Sports Resort launcher: a small settings window, then the game with those settings.
-# The settings are kept in launcher.ini beside this script; the controller attachments and
-# the MotionPlus switch are written into controllers.ini, so nothing is hand-edited. The
-# defaults are what the port does without a launcher: 2x (how the build was made),
-# windowed, sound on, no attachment, MotionPlus on every remote.
+# Wii Sports Resort launcher: one big Play button, one picture-quality switch, and
+# everything else tucked behind "More settings". The settings are kept in launcher.ini
+# beside this script; the controller attachments and the MotionPlus switch are written into
+# controllers.ini, so nothing is hand-edited. Defaults: 4x picture (sharpest), windowed,
+# sound on, MotionPlus on every remote, 60 fps (the game's own rate), no attachment.
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
+[System.Windows.Forms.Application]::EnableVisualStyles()
 
 $play = $PSScriptRoot
 $configPath = Join-Path $play 'launcher.ini'
@@ -19,11 +20,11 @@ if (Test-Path -LiteralPath $savesScript) { . $savesScript }
 # A scale the runtime accepts, from 1 (the Wii's own) to 4, or a fraction such as 5/2
 # (gx_draw.c's WII_RECOMP_SCALE).
 $pictures = @(
-  @{ Label = 'Wii native (1x)'; Value = '1' },
-  @{ Label = '2x (as built)'; Value = '2/1' },
-  @{ Label = '2.5x'; Value = '5/2' },
-  @{ Label = '3x (as built)'; Value = '3/1' },
-  @{ Label = '4x (default, sharpest)'; Value = '4' }
+  @{ Label = 'Fastest (1x)'; Value = '1' },
+  @{ Label = 'Light (2x)'; Value = '2/1' },
+  @{ Label = 'Medium (2.5x)'; Value = '5/2' },
+  @{ Label = 'Sharp (3x)'; Value = '3/1' },
+  @{ Label = 'Sharpest (4x)'; Value = '4' }
 )
 $attachments = @('none', 'nunchuk', 'classic')
 $profiles = @('default', 'tennis', 'bowl', 'golf', 'sword', 'spin')
@@ -41,6 +42,12 @@ $settings = @{
   player3 = 'none'
   player4 = 'none'
 }
+
+# The save action picked in "More settings" (kept beside the save combo's controls).
+$script:saveChoices = @('current')
+$script:saveChoice = 'current'
+$script:saveCombo = $null
+$script:saveInfo = $null
 
 function Read-Config {
   if (-not (Test-Path $configPath)) { return }
@@ -121,9 +128,17 @@ function Apply-Controllers {
 
 function Start-Game {
   $exe = Join-Path $play 'wii-recomp.exe'
-  if (-not (Test-Path $exe)) { throw "wii-recomp.exe isn't here. Run scripts\setup-windows.ps1 -Fetch first." }
-  $game = Get-ChildItem (Join-Path $play 'games') -Filter '*.wrd' -ErrorAction SilentlyContinue | Select-Object -First 1
-  if (-not $game) { throw 'No game image in games\. Run scripts\setup-windows.ps1 -Fetch first.' }
+  if (-not (Test-Path $exe)) {
+    throw "The game engine (wii-recomp.exe) isn't in this folder.`n`nExtract the whole download again, keeping every file in the same folder, then open Launch.bat."
+  }
+  $gamesDir = Join-Path $play 'games'
+  $game = $null
+  if (Test-Path $gamesDir) {
+    $game = Get-ChildItem $gamesDir -Filter '*.wrd' -ErrorAction SilentlyContinue | Select-Object -First 1
+  }
+  if (-not $game) {
+    throw "The game data (games\RZTE01.wrd) isn't in this folder.`n`nExtract the whole download again, keeping every file in the same folder, then open Launch.bat."
+  }
 
   # The runtime's switches: WII_RECOMP_SCALE picks the picture's size, WII_RECOMP_FULLSCREEN
   # any value but 0 starts full screen, and WII_RECOMP_MUTE is read as "set at all" -- so
@@ -144,40 +159,68 @@ function Start-Game {
   Start-Process -FilePath $exe -ArgumentList "games\$($game.Name)" -WorkingDirectory $play
 }
 
-Read-Config
-
-$form = New-Object System.Windows.Forms.Form
-$form.Text = 'Wii Sports Resort'
-$form.StartPosition = 'CenterScreen'
-$form.AutoSize = $true
-$form.AutoSizeMode = 'GrowAndShrink'
-$form.FormBorderStyle = 'FixedDialog'
-$form.MaximizeBox = $false
-$form.Padding = New-Object System.Windows.Forms.Padding -ArgumentList 12
-$form.Font = New-Object System.Drawing.Font -ArgumentList 'Segoe UI', 10
-
-$grid = New-Object System.Windows.Forms.TableLayoutPanel
-$grid.ColumnCount = 2
-$grid.AutoSize = $true
-$grid.AutoSizeMode = 'GrowAndShrink'
-$form.Controls.Add($grid)
-
-$script:row = 0
-function Add-Row([string]$text, $control) {
-  $label = New-Object System.Windows.Forms.Label
-  $label.Text = $text
-  $label.AutoSize = $true
-  $label.Margin = New-Object System.Windows.Forms.Padding -ArgumentList 0, 4, 16, 4
-  $control.Margin = New-Object System.Windows.Forms.Padding -ArgumentList 0, 4, 0, 4
-  $script:grid.Controls.Add($label, 0, $script:row)
-  $script:grid.Controls.Add($control, 1, $script:row)
-  $script:row += 1
+# The small message box every error and the controls card go through.
+function Show-Message([string]$text, [string]$title = 'Wii Sports Resort') {
+  [System.Windows.Forms.MessageBox]::Show($text, $title) | Out-Null
 }
 
-function New-Choice([string]$selected, [string[]]$options) {
+# The controls card: what every key and button does, written for someone who has never
+# played a Wii game on a PC.
+function Get-ControlsText {
+  return @(
+    'Buttons only - no motion needed',
+    '',
+    'You need just the mouse and a few keys. (A controller works too.)',
+    '',
+    '  Mouse                      point at things, aim',
+    '  E or Enter or left click   A button - confirm, forehand, swing right',
+    '  Backspace or right click   B button - back, backhand, swing left',
+    '  W / A / S / D              swings: forward / left / back / right',
+    '                             (golf, bowling, sword, basketball, table tennis...)',
+    '  X (hold while swinging)    soft swing - 45 % power, gentle bowling',
+    '  1 (hold it)                shake - pedal a bike, paddle a canoe',
+    '  F / V (hold to lean more)  lean left / right',
+    '  C / Z                      Nunchuk C / Z (Power Cruising)',
+    '  F11 or Alt+Enter           full screen',
+    '  F2 / F3                    next attachment / MotionPlus on-off',
+    '',
+    'Controller',
+    '  Right face button          A - confirm, swing right',
+    '  Bottom face / ZR           B - back, swing left',
+    '  D-pad                      the four swings',
+    '  Left bumper                soft swing',
+    '  Left face / X              1 - shake',
+    '  Left / right trigger       lean left / right',
+    '  Start / Back               + / -',
+    '',
+    'The first time: the opening skydive plays once. On the title screen',
+    'press A and B together (E and Backspace), then point at a sport',
+    'with the mouse and click it.'
+  ) -join [Environment]::NewLine
+}
+
+function New-FlatButton([string]$text, [System.Drawing.Color]$back, [System.Drawing.Color]$hover, [System.Drawing.Color]$fore, [System.Drawing.Font]$font, [int]$x, [int]$y, [int]$w, [int]$h) {
+  $b = New-Object System.Windows.Forms.Button
+  $b.Text = $text
+  $b.FlatStyle = 'Flat'
+  $b.FlatAppearance.BorderSize = 0
+  $b.FlatAppearance.MouseOverBackColor = $hover
+  $b.FlatAppearance.MouseDownBackColor = $hover
+  $b.BackColor = $back
+  $b.ForeColor = $fore
+  $b.Font = $font
+  $b.Location = New-Object System.Drawing.Point -ArgumentList $x, $y
+  $b.Size = New-Object System.Drawing.Size -ArgumentList $w, $h
+  $b.Cursor = [System.Windows.Forms.Cursors]::Hand
+  $b.UseVisualStyleBackColor = $false
+  return $b
+}
+
+function New-Choice([string]$selected, [string[]]$options, [int]$width = 240) {
   $box = New-Object System.Windows.Forms.ComboBox
   $box.DropDownStyle = 'DropDownList'
-  $box.Width = 220
+  $box.Width = $width
+  $box.Font = New-Object System.Drawing.Font('Segoe UI', 10)
   # The items go in first: setting SelectedIndex on an empty combo throws ("Value of '0'
   # is not valid for 'SelectedIndex'") and the launcher never opens.
   for ($i = 0; $i -lt $options.Count; $i++) { [void]$box.Items.Add($options[$i]) }
@@ -188,189 +231,300 @@ function New-Choice([string]$selected, [string[]]$options) {
   return $box
 }
 
+function Update-SaveRows([int]$keep = 0) {
+  $script:saveChoices = @('current', 'fresh')
+  $script:saveCombo.Items.Clear()
+  [void]$script:saveCombo.Items.Add('Keep the current save')
+  [void]$script:saveCombo.Items.Add('Fresh Wii save (new game) - current save is backed up first')
+  foreach ($backup in @(Get-SaveBackups $play)) {
+    [void]$script:saveCombo.Items.Add(("Restore {0:yyyy-MM-dd HH:mm} - {1} ({2} files)" -f $backup.Created, $backup.Reason, $backup.FileCount))
+    $script:saveChoices += ('backup:' + $backup.Id)
+  }
+  if ($keep -lt 0 -or $keep -ge $script:saveCombo.Items.Count) { $keep = 0 }
+  $script:saveCombo.SelectedIndex = $keep
+  $state = Get-SaveSummary (Get-SavesFolder $play)
+  if (-not $state.Exists -or $state.Count -eq 0) {
+    $script:saveInfo.Text = 'Current save: none yet (the game makes one on its first start).'
+  } else {
+    $script:saveInfo.Text = ("Current save: {0} files, {1} bytes, last written {2:yyyy-MM-dd HH:mm}" -f $state.Count, $state.Bytes, $state.Newest)
+  }
+}
+
+function Add-DlgRow([string]$text, $control) {
+  $label = New-Object System.Windows.Forms.Label
+  $label.Text = $text
+  $label.AutoSize = $true
+  $label.ForeColor = $script:ink
+  $label.Margin = New-Object System.Windows.Forms.Padding -ArgumentList 0, 6, 18, 6
+  $control.Margin = New-Object System.Windows.Forms.Padding -ArgumentList 0, 4, 0, 4
+  $script:dlgGrid.Controls.Add($label, 0, $script:dlgRow)
+  $script:dlgGrid.Controls.Add($control, 1, $script:dlgRow)
+  $script:dlgRow += 1
+}
+
+# Everything the home screen leaves out: sound, MotionPlus, the remotes' attachments, the
+# swing profile, the frame rate and the save data. Each has a good default; Done saves them.
+function Show-MoreSettings {
+  $dlg = New-Object System.Windows.Forms.Form
+  $dlg.Text = 'Wii Sports Resort - more settings'
+  $dlg.StartPosition = 'CenterParent'
+  $dlg.FormBorderStyle = 'FixedDialog'
+  $dlg.MaximizeBox = $false
+  $dlg.AutoSize = $true
+  $dlg.AutoSizeMode = 'GrowAndShrink'
+  $dlg.BackColor = $script:page
+  $dlg.Padding = New-Object System.Windows.Forms.Padding -ArgumentList 16
+  $dlg.Font = New-Object System.Drawing.Font('Segoe UI', 10)
+
+  $script:dlgGrid = New-Object System.Windows.Forms.TableLayoutPanel
+  $script:dlgGrid.ColumnCount = 2
+  $script:dlgGrid.AutoSize = $true
+  $script:dlgGrid.AutoSizeMode = 'GrowAndShrink'
+  $dlg.Controls.Add($script:dlgGrid)
+  $script:dlgRow = 0
+
+  $soundBox = New-Object System.Windows.Forms.CheckBox
+  $soundBox.Text = 'Sound'
+  $soundBox.AutoSize = $true
+  $soundBox.Checked = ($settings.sound -eq 'yes')
+
+  $motionPlusBox = New-Object System.Windows.Forms.CheckBox
+  $motionPlusBox.Text = 'MotionPlus on every remote (this game needs it)'
+  $motionPlusBox.AutoSize = $true
+  $motionPlusBox.Checked = ($settings.motionplus -eq 'yes')
+
+  $playerBoxes = @()
+  for ($p = 1; $p -le 4; $p++) {
+    $playerBoxes += (New-Choice $settings["player$p"] $attachments 200)
+  }
+  $profileBox = New-Choice $settings.profile $profiles 200
+  $frameBox = New-Choice $settings.framelimit $framerates 200
+
+  Add-DlgRow '' $soundBox
+  Add-DlgRow '' $motionPlusBox
+  for ($p = 1; $p -le 4; $p++) { Add-DlgRow "Player $p remote" $playerBoxes[$p - 1] }
+  Add-DlgRow 'Swing profile' $profileBox
+  Add-DlgRow 'Frame rate (60, 30, 0 = unlimited)' $frameBox
+
+  # Save data: pick what the next Play starts from (the current save, a backup to restore,
+  # or a fresh Wii save) and back up on demand. Restoring or starting fresh always backs
+  # up and checks the current save first.
+  $script:saveCombo = $null
+  $script:saveInfo = $null
+  if (Get-Command Get-SaveBackups -ErrorAction SilentlyContinue) {
+    $script:saveCombo = New-Object System.Windows.Forms.ComboBox
+    $script:saveCombo.DropDownStyle = 'DropDownList'
+    $script:saveCombo.Width = 300
+
+    $script:saveInfo = New-Object System.Windows.Forms.Label
+    $script:saveInfo.AutoSize = $true
+    $script:saveInfo.ForeColor = $script:muted
+
+    $saveButton = New-FlatButton 'Back up save now' $script:grey $script:greyHover $script:ink (New-Object System.Drawing.Font('Segoe UI', 9.5)) 0 0 160 32
+    $savePanel = New-Object System.Windows.Forms.FlowLayoutPanel
+    $savePanel.AutoSize = $true
+    $savePanel.Controls.Add($saveButton)
+
+    $saveButton.Add_Click({
+      try {
+        $keep = $script:saveCombo.SelectedIndex
+        $id = New-SaveBackup $play 'manual'
+        if ($id) { Show-Message "Saved as $id" } else { Show-Message 'There is no save yet to back up.' }
+        Update-SaveRows $keep
+      } catch {
+        Show-Message $_.Exception.Message
+      }
+    })
+
+    Update-SaveRows
+    Add-DlgRow 'Save for this run' $script:saveCombo
+    Add-DlgRow '' $savePanel
+    Add-DlgRow '' $script:saveInfo
+  }
+
+  $doneButton = New-FlatButton 'Done' $script:green $script:greenHover $script:white (New-Object System.Drawing.Font('Segoe UI', 10.5, [System.Drawing.FontStyle]::Bold)) 0 0 120 36
+  $doneRow = New-Object System.Windows.Forms.FlowLayoutPanel
+  $doneRow.AutoSize = $true
+  $doneRow.FlowDirection = 'RightToLeft'
+  $doneRow.Margin = New-Object System.Windows.Forms.Padding -ArgumentList 0, 14, 0, 0
+  $doneRow.Controls.Add($doneButton)
+  $script:dlgGrid.Controls.Add($doneRow, 0, $script:dlgRow)
+  $script:dlgGrid.SetColumnSpan($doneRow, 2)
+
+  $doneButton.Add_Click({
+    try {
+      $settings.sound = if ($script:dlgSoundBox.Checked) { 'yes' } else { 'no' }
+      $settings.motionplus = if ($script:dlgMotionBox.Checked) { 'yes' } else { 'no' }
+      for ($p = 1; $p -le 4; $p++) { $settings["player$p"] = $script:dlgPlayers[$p - 1].SelectedItem }
+      $settings.profile = $script:dlgProfileBox.SelectedItem
+      $settings.framelimit = $script:dlgFrameBox.SelectedItem
+      if ($script:saveCombo -and $script:saveCombo.SelectedIndex -ge 0 -and $script:saveCombo.SelectedIndex -lt $script:saveChoices.Count) {
+        $script:saveChoice = $script:saveChoices[$script:saveCombo.SelectedIndex]
+      }
+      Save-Config
+      $script:dlgForm.Close()
+    } catch {
+      Show-Message $_.Exception.Message
+    }
+  })
+
+  $script:dlgForm = $dlg
+  $script:dlgSoundBox = $soundBox
+  $script:dlgMotionBox = $motionPlusBox
+  $script:dlgPlayers = $playerBoxes
+  $script:dlgProfileBox = $profileBox
+  $script:dlgFrameBox = $frameBox
+  $dlg.AcceptButton = $doneButton
+  $dlg.Add_Shown({ $this.AcceptButton.Focus() })
+  $dlg.ShowDialog() | Out-Null
+}
+
+Read-Config
+
+# The colours of the window.
+$ink = [System.Drawing.Color]::FromArgb(17, 24, 39)
+$muted = [System.Drawing.Color]::FromArgb(100, 116, 139)
+$page = [System.Drawing.Color]::FromArgb(241, 245, 249)
+$sea = [System.Drawing.Color]::FromArgb(12, 74, 130)
+$seaSoft = [System.Drawing.Color]::FromArgb(191, 219, 254)
+$green = [System.Drawing.Color]::FromArgb(22, 163, 74)
+$greenHover = [System.Drawing.Color]::FromArgb(21, 128, 61)
+$grey = [System.Drawing.Color]::FromArgb(226, 232, 240)
+$greyHover = [System.Drawing.Color]::FromArgb(203, 213, 225)
+$white = [System.Drawing.Color]::White
+
+$form = New-Object System.Windows.Forms.Form
+$form.Text = 'Wii Sports Resort'
+$form.ClientSize = New-Object System.Drawing.Size -ArgumentList 560, 512
+$form.StartPosition = 'CenterScreen'
+$form.FormBorderStyle = 'FixedSingle'
+$form.MaximizeBox = $false
+$form.BackColor = $page
+$form.Font = New-Object System.Drawing.Font('Segoe UI', 10.5)
+
+# Header: the game's name and what this is, in one line.
+$header = New-Object System.Windows.Forms.Panel
+$header.Location = New-Object System.Drawing.Point -ArgumentList 0, 0
+$header.Size = New-Object System.Drawing.Size -ArgumentList 560, 104
+$header.BackColor = $sea
+$form.Controls.Add($header)
+
+$titleLabel = New-Object System.Windows.Forms.Label
+$titleLabel.Text = 'Wii Sports Resort'
+$titleLabel.Font = New-Object System.Drawing.Font('Segoe UI', 24, [System.Drawing.FontStyle]::Bold)
+$titleLabel.ForeColor = $white
+$titleLabel.AutoSize = $true
+$titleLabel.Location = New-Object System.Drawing.Point -ArgumentList 24, 12
+$header.Controls.Add($titleLabel)
+
+$subtitleLabel = New-Object System.Windows.Forms.Label
+$subtitleLabel.Text = 'Native PC port  -  buttons only, no motion needed'
+$subtitleLabel.Font = New-Object System.Drawing.Font('Segoe UI', 10.5)
+$subtitleLabel.ForeColor = $seaSoft
+$subtitleLabel.AutoSize = $true
+$subtitleLabel.Location = New-Object System.Drawing.Point -ArgumentList 26, 68
+$header.Controls.Add($subtitleLabel)
+
+# The one thing to press.
+$playButton = New-FlatButton 'Play' $green $greenHover $white (New-Object System.Drawing.Font('Segoe UI', 22, [System.Drawing.FontStyle]::Bold)) 24 124 512 72
+$form.Controls.Add($playButton)
+
+$hintLabel = New-Object System.Windows.Forms.Label
+$hintLabel.Text = 'Press Enter or click Play. The game opens in its own window.'
+$hintLabel.Font = New-Object System.Drawing.Font('Segoe UI', 9.5)
+$hintLabel.ForeColor = $muted
+$hintLabel.AutoSize = $true
+$hintLabel.Location = New-Object System.Drawing.Point -ArgumentList 26, 204
+$form.Controls.Add($hintLabel)
+
+# The card with the two settings a beginner might touch.
+$card = New-Object System.Windows.Forms.Panel
+$card.Location = New-Object System.Drawing.Point -ArgumentList 24, 236
+$card.Size = New-Object System.Drawing.Size -ArgumentList 512, 168
+$card.BackColor = $white
+$form.Controls.Add($card)
+
+$qualityLabel = New-Object System.Windows.Forms.Label
+$qualityLabel.Text = 'Picture quality'
+$qualityLabel.Font = New-Object System.Drawing.Font('Segoe UI', 10.5, [System.Drawing.FontStyle]::Bold)
+$qualityLabel.ForeColor = $ink
+$qualityLabel.AutoSize = $true
+$qualityLabel.Location = New-Object System.Drawing.Point -ArgumentList 20, 16
+$card.Controls.Add($qualityLabel)
+
 $pictureBox = New-Object System.Windows.Forms.ComboBox
 $pictureBox.DropDownStyle = 'DropDownList'
-$pictureBox.Width = 220
+$pictureBox.Width = 250
+$pictureBox.Location = New-Object System.Drawing.Point -ArgumentList 20, 42
+$pictureBox.Font = New-Object System.Drawing.Font('Segoe UI', 10)
 foreach ($option in $pictures) { [void]$pictureBox.Items.Add($option.Label) }
 $pictureBox.SelectedIndex = 0
 for ($i = 0; $i -lt $pictures.Count; $i++) {
   if ($pictures[$i].Value -eq $settings.picture) { $pictureBox.SelectedIndex = $i }
 }
+$card.Controls.Add($pictureBox)
+
+$qualityNote = New-Object System.Windows.Forms.Label
+$qualityNote.Text = 'Sharpest looks best. Pick a lower one if the game runs slowly.'
+$qualityNote.Font = New-Object System.Drawing.Font('Segoe UI', 8.5)
+$qualityNote.ForeColor = $muted
+$qualityNote.Location = New-Object System.Drawing.Point -ArgumentList 286, 40
+$qualityNote.Size = New-Object System.Drawing.Size -ArgumentList 210, 44
+$card.Controls.Add($qualityNote)
 
 $fullscreenBox = New-Object System.Windows.Forms.CheckBox
-$fullscreenBox.Text = 'Start full screen (F11 or Alt+Enter switches it in the game)'
+$fullscreenBox.Text = 'Start in full screen (F11 or Alt+Enter switches while playing)'
+$fullscreenBox.Font = New-Object System.Drawing.Font('Segoe UI', 10)
+$fullscreenBox.ForeColor = $ink
 $fullscreenBox.AutoSize = $true
 $fullscreenBox.Checked = ($settings.fullscreen -eq 'yes')
+$fullscreenBox.Location = New-Object System.Drawing.Point -ArgumentList 20, 90
+$card.Controls.Add($fullscreenBox)
 
-$soundBox = New-Object System.Windows.Forms.CheckBox
-$soundBox.Text = 'Sound (clear it to mute)'
-$soundBox.AutoSize = $true
-$soundBox.Checked = ($settings.sound -eq 'yes')
+$controlsButton = New-FlatButton 'Controls...' $grey $greyHover $ink (New-Object System.Drawing.Font('Segoe UI', 10)) 20 120 150 36
+$card.Controls.Add($controlsButton)
 
-$motionPlusBox = New-Object System.Windows.Forms.CheckBox
-$motionPlusBox.Text = 'MotionPlus on every remote (Wii Sports Resort needs it)'
-$motionPlusBox.AutoSize = $true
-$motionPlusBox.Checked = ($settings.motionplus -eq 'yes')
+$moreButton = New-FlatButton 'More settings...' $grey $greyHover $ink (New-Object System.Drawing.Font('Segoe UI', 10)) 182 120 160 36
+$card.Controls.Add($moreButton)
 
-Add-Row 'Picture size' $pictureBox
-Add-Row '' $fullscreenBox
-Add-Row '' $soundBox
-Add-Row '' $motionPlusBox
-for ($p = 1; $p -le 4; $p++) {
-  Add-Row "Player $p's remote" (New-Choice $settings["player$p"] $attachments)
-}
-Add-Row 'Swing profile' (New-Choice $settings.profile $profiles)
-Add-Row 'Frame rate (60, 30, 0 = unlimited)' (New-Choice $settings.framelimit $framerates)
+$closeButton = New-FlatButton 'Close' $grey $greyHover $ink (New-Object System.Drawing.Font('Segoe UI', 10)) 354 120 138 36
+$card.Controls.Add($closeButton)
 
-# Save data: pick what the next Play starts from (the current save, a backup to restore, or
-# a fresh Wii save) and back up on demand. Restoring or starting fresh always backs up and
-# checks the current save first.
-$script:saveChoices = @()
-$script:saveCombo = $null
-$script:saveInfo = $null
-if (Get-Command Get-SaveBackups -ErrorAction SilentlyContinue) {
-  $script:saveCombo = New-Object System.Windows.Forms.ComboBox
-  $script:saveCombo.DropDownStyle = 'DropDownList'
-  $script:saveCombo.Width = 360
+$tipLabel = New-Object System.Windows.Forms.Label
+$tipLabel.Text = 'First time? The opening skydive plays once, then press A and B together (E and Backspace) on the title. Point with the mouse and click to pick a sport.'
+$tipLabel.Font = New-Object System.Drawing.Font('Segoe UI', 9)
+$tipLabel.ForeColor = $muted
+$tipLabel.Location = New-Object System.Drawing.Point -ArgumentList 26, 420
+$tipLabel.Size = New-Object System.Drawing.Size -ArgumentList 508, 64
+$form.Controls.Add($tipLabel)
 
-  $script:saveInfo = New-Object System.Windows.Forms.Label
-  $script:saveInfo.AutoSize = $true
+$controlsButton.Add_Click({
+  try { Show-Message (Get-ControlsText) 'Wii Sports Resort controls' } catch { Show-Message $_.Exception.Message }
+})
 
-  $saveButton = New-Object System.Windows.Forms.Button
-  $saveButton.Text = 'Back up save now'
-  $saveButton.AutoSize = $true
+$closeButton.Add_Click({ $form.Close() })
 
-  $savePanel = New-Object System.Windows.Forms.FlowLayoutPanel
-  $savePanel.AutoSize = $true
-  $savePanel.Controls.Add($saveButton)
+$moreButton.Add_Click({
+  try { Show-MoreSettings } catch { Show-Message $_.Exception.Message }
+})
 
-  function Update-SaveRows([int]$keep = 0) {
-    $script:saveChoices = @('current', 'fresh')
-    $script:saveCombo.Items.Clear()
-    [void]$script:saveCombo.Items.Add('Keep the current save')
-    [void]$script:saveCombo.Items.Add('Fresh Wii save (new game) - current save is backed up first')
-    foreach ($backup in @(Get-SaveBackups $play)) {
-      [void]$script:saveCombo.Items.Add(("Restore {0:yyyy-MM-dd HH:mm} - {1} ({2} files)" -f $backup.Created, $backup.Reason, $backup.FileCount))
-      $script:saveChoices += ('backup:' + $backup.Id)
-    }
-    if ($keep -lt 0 -or $keep -ge $script:saveCombo.Items.Count) { $keep = 0 }
-    $script:saveCombo.SelectedIndex = $keep
-    $state = Get-SaveSummary (Get-SavesFolder $play)
-    if (-not $state.Exists -or $state.Count -eq 0) {
-      $script:saveInfo.Text = 'Current save: none yet (the game makes one on its first start).'
-    } else {
-      $script:saveInfo.Text = ("Current save: {0} files, {1} bytes, last written {2:yyyy-MM-dd HH:mm}" -f $state.Count, $state.Bytes, $state.Newest)
-    }
-  }
-
-  $saveButton.Add_Click({
-    try {
-      $keep = $script:saveCombo.SelectedIndex
-      $id = New-SaveBackup $play 'manual'
-      if ($id) { [System.Windows.Forms.MessageBox]::Show($form, "Saved as $id", 'Wii Sports Resort') | Out-Null }
-      else { [System.Windows.Forms.MessageBox]::Show($form, 'There is no save yet to back up.', 'Wii Sports Resort') | Out-Null }
-      Update-SaveRows $keep
-    } catch {
-      [System.Windows.Forms.MessageBox]::Show($form, $_.Exception.Message, 'Wii Sports Resort') | Out-Null
-    }
-  })
-
-  Update-SaveRows
-  Add-Row 'Save for this run' $script:saveCombo
-  Add-Row '' $savePanel
-  Add-Row '' $script:saveInfo
-}
-
-$buttons = New-Object System.Windows.Forms.FlowLayoutPanel
-$buttons.AutoSize = $true
-$buttons.FlowDirection = 'RightToLeft'
-$buttons.Margin = New-Object System.Windows.Forms.Padding -ArgumentList 0, 12, 0, 0
-
-$playButton = New-Object System.Windows.Forms.Button
-$playButton.Text = 'Play'
-$playButton.AutoSize = $true
-$playButton.MinimumSize = New-Object System.Drawing.Size -ArgumentList 90, 0
 $playButton.Add_Click({
   try {
     $settings.picture = $pictures[$pictureBox.SelectedIndex].Value
     $settings.fullscreen = if ($fullscreenBox.Checked) { 'yes' } else { 'no' }
-    $settings.sound = if ($soundBox.Checked) { 'yes' } else { 'no' }
-    $settings.motionplus = if ($motionPlusBox.Checked) { 'yes' } else { 'no' }
-    # The combos were added in player order, one row each after the first four rows.
-    for ($p = 1; $p -le 4; $p++) {
-      $box = $grid.GetControlFromPosition(1, $p + 3)
-      $settings["player$p"] = $box.SelectedItem
-    }
-    # The swing profile sits after the four player rows.
-    $settings.profile = $grid.GetControlFromPosition(1, 8).SelectedItem
-    $settings.framelimit = $grid.GetControlFromPosition(1, 9).SelectedItem
     Save-Config
     Apply-Controllers
-    if ($script:saveCombo) {
-      $choice = $script:saveChoices[$script:saveCombo.SelectedIndex]
-      if ($choice -and $choice -ne 'current') { [void](Prepare-SaveForLaunch $play $choice) }
+    if ($script:saveChoice -and $script:saveChoice -ne 'current') {
+      [void](Prepare-SaveForLaunch $play $script:saveChoice)
     }
     Start-Game
     $form.Close()
   } catch {
-    [System.Windows.Forms.MessageBox]::Show($form, $_.Exception.Message, 'Wii Sports Resort') | Out-Null
+    Show-Message $_.Exception.Message
   }
 })
 
-$closeButton = New-Object System.Windows.Forms.Button
-$closeButton.Text = 'Close'
-$closeButton.AutoSize = $true
-$closeButton.MinimumSize = New-Object System.Drawing.Size -ArgumentList 90, 0
-$closeButton.Add_Click({ $form.Close() })
-
-$controlsButton = New-Object System.Windows.Forms.Button
-$controlsButton.Text = 'Controls...'
-$controlsButton.AutoSize = $true
-$controlsButton.Add_Click({
-  $text = @(
-    'Buttons only — no motion needed',
-    '',
-    'Left hand on WASD is the swing pad:',
-    '',
-    '        +------------------+',
-    '        |  W  swing forward |   bowl, throw, shoot, golf downswing',
-    '  +-----+------------------+-----+',
-    '  | A  swing left    swing right  D |   backhand / forehand (diagonals)',
-    '  +-----+------------------+-----+',
-    '        |  S  swing back   |   slice, chop, backswing',
-    '        +------------------+',
-    '',
-    '  E / Enter / left click     A button — confirm',
-    '  Backspace / right click    B button — back',
-    '  X (hold while swinging)    soft swing — 45 % power, bowling touch',
-    '  1 (hold it)                shake — pedal a bike, paddle a canoe',
-    '  F / V                      lean left / right; hold it longer to lean further',
-    '  Mouse                      pointer — menus, the sport map, aim',
-    '  C / Z                      Nunchuk C / Z (Power Cruising)',
-    '  F2 / F3                    next attachment / MotionPlus',
-    '  F11 or Alt+Enter           full screen',
-    '',
-    'Controller',
-    '  Right face button          A button — confirm, swing right',
-    '  Bottom face / ZR           B button — back, swing left',
-    '  D-pad                      the same four swings',
-    '  Left bumper                soft swing',
-    '  Left face / X              1 — shake',
-    '  Left / right trigger       lean left / right',
-    '  L / ZL                     Nunchuk C / Z (Power Cruising)',
-    '  Start / Back               + / -',
-    '  Guide / Home               Home'
-  ) -join [Environment]::NewLine
-  [System.Windows.Forms.MessageBox]::Show($form, $text, 'Wii Sports Resort controls') | Out-Null
-})
-
-$buttons.Controls.Add($playButton)
-$buttons.Controls.Add($controlsButton)
-$buttons.Controls.Add($closeButton)
-$grid.Controls.Add($buttons, 0, $script:row)
-$grid.SetColumnSpan($buttons, 2)
 $form.AcceptButton = $playButton
 $form.CancelButton = $closeButton
-
 $form.Add_Shown({ $playButton.Focus() })
 $form.ShowDialog() | Out-Null

@@ -4,13 +4,31 @@ Wii Sports Resort (Wii, 2010) running as a native program on Windows and Linux. 
 code is translated to C and compiled for your PC ([wii-recomp](https://github.com/Zontex/wii-recomp)),
 so there is no emulator and no interpreter at run time.
 
-Sourced disc: **RZTE01 — USA (NTSC-U), 60 Hz, Rev 1**, built at **2× Wii resolution** (1280×960,
+Sourced disc: **RZTE01 — USA (NTSC-U), 60 Hz, Rev 1**, built at **3× Wii resolution** (1824×1368,
 scaled to the window). Every sport in the game needs a **Wii MotionPlus**, which the runtime simulates;
 Power Cruising also wants a **Nunchuk** plugged into the remote.
 
 **Status: work in progress.** CI sources the USA disc, builds Linux and Windows, and photographs the
 headless play test (the shots land on the `playtest` release). What is proven is in the CI run; what is
 still open is at the end of this file.
+
+## Get a build — five steps on your PC
+
+1. Open the **`latest`** release and download **`wii-sports-resort-pc-windows.zip`** (it is an LZMA
+   zip: use **7-Zip** or WinRAR — Windows Explorer cannot open it).
+2. Extract it anywhere outside Program Files. You get a `play\` folder with everything in it.
+3. Double-click **`play\Launch.bat`** and press the big green **Play** button (or just press Enter).
+   Picture quality and full screen are on that first window; every other setting is behind
+   **More settings** and already has a good default. `play\Play.bat` skips the window and starts
+   the game straight away.
+4. In the game: the opening skydive plays once. On the title screen press **A and B together**
+   (`E` and `Backspace`), then point the mouse at a sport on the island and click **A** (left mouse
+   button). Inside a sport, **`E`/`Enter` swings right (forehand), `Backspace` swings left
+   (backhand), `W` swings forward, `S` swings back**; hold **`X`** while swinging for a soft one.
+   There is no motion to wave — every swing is a button (`runtime-extra/WSR-CONTROLS.md` has every
+   sport, every event).
+5. Saves: **More settings** → **Save for this run** backs up and restores; the game's own save lives
+   in `play\saves`.
 
 ## What's in here
 
@@ -20,9 +38,9 @@ still open is at the end of this file.
 | `scripts/setup-linux.sh` | Builds `play/` from a disc on Linux (downloads + checks the disc if asked) |
 | `scripts/setup-windows.ps1` | Same on Windows |
 | `scripts/patch-runtime.py` | Runtime patches carried by this repo — see `runtime-extra/WSR-NOTES.md` |
-| `scripts/smoke-linux.sh` | CI play test: boots the built game under Xvfb + lavapipe, drives it on the control pipe, saves PNGs + `fps.txt` (`docs/PLAYTEST.md`) |
+| `scripts/smoke-linux.sh` | CI play test: boots the built game under Xvfb + lavapipe, drives it on the control pipe, watches the screen with `scripts/screen-state.py` until the title is up, saves PNGs + `fps.txt` (`docs/PLAYTEST.md`) |
 | `scripts/controllers.ini` | The shipped keyboard + mouse preset — MotionPlus on for all four players |
-| `scripts/launcher/` | Launcher: settings screen (picture size, full screen, sound, MotionPlus, each remote's attachment) plus Save data rows |
+| `scripts/launcher/` | Launcher: a home screen with one big Play button, picture quality and full screen; sound, MotionPlus, remotes, swing profile, frame rate and saves under More settings |
 | `runtime-extra/` | HD texture loader (`hd_textures.c`), `HD-TEXTURES.md`, `WSR-CONTROLS.md`, `WSR-NOTES.md` |
 | `scripts/saves.py`, `saves-cli.ps1`, `Saves.ps1` | Save tool: list, timestamped backups, restore, start from a backup or a fresh Wii save |
 | `scripts/release-linux.sh`, `release-windows.ps1` | CI: publish the builds to the rolling `latest` release |
@@ -33,17 +51,17 @@ still open is at the end of this file.
 1. Open the **`latest`** release and download **`wii-sports-resort-pc-windows.zip`** (it is an LZMA
    zip: use **7-Zip** or WinRAR — Windows Explorer cannot open it).
 2. Extract it anywhere outside Program Files. You get a `play\` folder with everything in it.
-3. Run **`play\Launch.bat`**. Set picture size, sound, MotionPlus (leave it on) and a swing profile
-   if you want one, then press **Play**. (`play\Play.bat` skips the launcher.)
+3. Double-click **`play\Launch.bat`** and press the big green **Play** button (or just press Enter).
 4. In the game: point the mouse at a sport on the island and click **A** (left mouse button). Inside a
    sport, **`E`/`Enter` swings right (forehand), `Backspace` swings left (backhand), `W` swings forward,
    `S` swings back**; hold **`X`** while swinging for a soft one. There is no motion to wave — every
    swing is a button (`runtime-extra/WSR-CONTROLS.md` has every sport, every event).
-5. Saves: the launcher's **Save data** row backs up and restores; the game's own save lives in
-   `play\saves`.
+5. Saves: the launcher's **More settings** → **Save for this run** backs up and restores; the game's
+   own save lives in `play\saves`.
 
 The `latest` release also carries the ready-built Linux `tar.zst`. CI builds and play-tests every
-push; the screenshots of the last run are on the **`playtest`** release.
+push; the screenshots of the last run are on the **`playtest`** release, and the 2× upscaled texture
+pack on **`hd-pack`**.
 
 **Build it yourself from your own disc:**
 
@@ -63,22 +81,25 @@ Leave the disc path off / pass `-Fetch` to download the USA disc named in `game.
 
 ## Speed and picture
 
-- **60 fps** is the game's own rate (the USA disc runs at 60 Hz NTSC). The launcher's **Frame rate** row
-  sets the runtime's `WII_RECOMP_FPS_LIMIT`: `60`, `30`, or **`0` (unlimited)** — the game loop then
-  runs as fast as the PC draws, with audio and input left on real time, and the window title shows the
-  fps and frame time as the number climbs.
+- **60 fps** is the game's own rate (the USA disc runs at 60 Hz NTSC). The **Frame rate** setting in
+  the launcher's More settings sets the runtime's `WII_RECOMP_FPS_LIMIT`: `60`, `30`, or **`0`
+  (unlimited)** — the game loop then runs as fast as the PC draws, with audio and input left on real
+  time, and the window title shows the fps and frame time as the number climbs.
 - **Resolution**: the build is made at 3× the Wii's own; the launcher starts at **4×** (2560×1920
-  internal, scaled to the window in sharp Vulkan) and offers Wii native, 2×, 2.5×, 3× and 4× — menus
-  and HUD scale with it. Override per run: `WII_RECOMP_SCALE=4/1 play/launch.sh`.
+  internal, scaled to the window in sharp Vulkan) and offers 1×, 2×, 2.5×, 3× and 4× — menus and HUD
+  scale with it. Override per run: `WII_RECOMP_SCALE=4/1 play/launch.sh`.
 - **Full screen**: `F11` or `Alt+Enter` (or the launcher's full-screen row).
 - **HD textures**: drop a Dolphin-named pack in `play\mods\textures` (`runtime-extra/HD-TEXTURES.md`).
 
 ## Launcher
 
-`play\Launch.bat` (Windows) or `play/launch.sh` (Linux) opens the settings first, then starts the game
-with them: picture size, full screen at start, sound, **MotionPlus** (on by default — every sport needs
-it), each remote's attachment (none / Nunchuk / Classic), and Save data rows (back up now, start from a
-backup, start from a fresh Wii save). Choices are saved in `play/launcher.ini`; delete it for defaults.
+`play\Launch.bat` (Windows) or `play/launch.sh` (Linux): one green **Play** button, a **Picture
+quality** list and a **Start in full screen** box — that is the whole first screen, and its defaults
+are already the good ones. **Controls...** shows what every key and button does; **More settings...**
+has the rest: sound, **MotionPlus** (on by default — every sport needs it), each remote's attachment
+(none / Nunchuk / Classic), the swing profile, the frame rate, and Save data (back up now, start from
+a backup, start from a fresh Wii save). Choices are saved in `play/launcher.ini`; delete it for
+defaults. `play\Play.bat` starts the game with no window at all.
 
 ## Keyboard controls — buttons only, no motion
 
@@ -114,7 +135,9 @@ right face button = forehand, bottom face / ZR = backhand, D-pad the same swings
 
 `play/mods/textures` takes Dolphin-named texture packs (`tex1_<W>x<H>_<xxh64>...png|dds`); a texture
 with no file keeps the game's own. `runtime-extra/HD-TEXTURES.md` has the details and how to see the
-names this build draws.
+names this build draws. CI also builds **`RZTE01-hd.zip`** on the **`hd-pack`** release: 225 of the
+game's own decoded textures upscaled 2× — unzip it into `play\mods\textures` (so that
+`play\mods\textures\RZTE01\` holds the PNGs).
 
 ## Legal
 
@@ -128,5 +151,4 @@ Licensed GPL-3.0 (see `LICENSE`). Credits in `CREDITS.md`. Not affiliated with o
 - the play test's route through the island map to a match (the pointer's positions on this game's
   menus are being mapped from the shots on the `playtest` release);
 - which way each sport reads the swing's sign — a flipped forehand is one line in the mix table;
-- per-sport profiles are tuning you pick, not something the port knows from the sport on screen;
-- a ready-made RZTE01 HD texture pack (none found so far).
+- per-sport profiles are tuning you pick, not something the port knows from the sport on screen.

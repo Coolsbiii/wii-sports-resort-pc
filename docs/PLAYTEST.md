@@ -6,27 +6,33 @@ takes input (`WII_RECOMP_CONTROL`), photographs each gate and writes the frame t
 
 ## What it does
 
-1. **Boot.** Taps A every few seconds through the strap notice, the MotionPlus screen, the
-   save prompt and the title, photographing as it goes.
-2. **The island map.** Sweeps the pointer over a 3×3 grid, pressing A at each spot, and
-   photographs what each press opens (B backs out between spots).
-3. **Into a sport and a swing.** Taps A through whatever opened, then swings the simulated
-   remote about each of its axes in turn (the pipe's `gyro x y z`, degrees a second, plus
-   `accel`) and photographs after each.
+1. **Boot.** Taps A through the strap notice, the MotionPlus screen and the save prompt.
+2. **The opening skydive.** The film runs about 4½ minutes on the software renderer, so the
+   script photographs the game every few seconds (two pictures 5 s apart) and asks
+   `scripts/screen-state.py` whether the title screen ("Press A and B together") is up — it
+   looks for the title's pale panel and for a picture that has stopped moving — instead of
+   guessing how long the film takes.
+3. **The title.** Holds A and B together (the title only takes both at once), lets go, and
+   looks again until the screen has changed.
+4. **The sport map.** Photographs the map, moves the pointer over a 3×3 grid across it,
+   clicks A at each spot and photographs what each click opens.
+5. **Button swings.** Presses A, B, up and down on the remote — each press becomes a real
+   gyro + accel gesture in `runtime-extra/wsr_swing.c` — and photographs after each.
 
 ## Where the evidence goes
 
-- the `playtest` release: `shot-NN.png`, `route.txt` (one line per command sent),
-  `fps.txt`, `run.log`, `textures.txt`;
+- the `playtest` release: `shot-NN.png`, `route.txt` (one line per command sent and what the
+  screen looked like), `fps.txt`, `run.log`, `textures.txt`, `screens.txt`;
 - the `smoke-linux` artifact on the run.
 
-`route.txt` is the script's own log of what it sent (`pointer 0.55 -0.30`, `press a`,
-`swing 3 (gyro 0 900 0)`); the shots are named in the same order, so a step in the route
-and a picture line up.
+`route.txt` is the script's own log of what it sent (`pointer 0.40 -0.30`, `press a`,
+`watch 12: other pale=0.12 changed=0.51`); the shots are named in the same order, so a step
+in the route and a picture line up. `screens.txt` lists what `screen-state.py` made of each
+saved shot.
 
 ## A slow lens, not a benchmark
 
-lavapipe draws in software: the game runs in slow motion under it (Mario Sports Mix measured
-about 0.4×). Waits in the script are generous on purpose. The frame-rate numbers in
-`fps.txt` say nothing about a real GPU — they are there to catch a change that makes the port
-ten times slower, not to judge it.
+lavapipe draws in software: the game runs in slow motion under it (about 0.4× in this port
+too). Waits in the script are generous on purpose. The frame-rate numbers in `fps.txt` say
+nothing about a real GPU — they are there to catch a change that makes the port ten times
+slower, not to judge it.

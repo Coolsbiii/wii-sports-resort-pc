@@ -14,6 +14,7 @@ on:
       - 'scripts/saves-cli.ps1'
       - 'scripts/saves.py'
       - 'scripts/test-saves.sh'
+      - 'scripts/screen-state.py'
       - 'scripts/launcher/Launch.ps1'
       - 'scripts/launcher/launch.sh'
 
@@ -30,7 +31,7 @@ jobs:
       - name: Syntax check the launcher and the tools
         run: |
           bash -n scripts/launcher/launch.sh
-          python3 -m py_compile scripts/saves.py
+          python3 -m py_compile scripts/saves.py scripts/screen-state.py
           cc -DHD_TEXTURES_TEST runtime-extra/hd_textures.c -o hdtest -lm
           ./hdtest > hdhashes.txt
           cat hdhashes.txt

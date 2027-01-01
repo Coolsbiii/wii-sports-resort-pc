@@ -4,9 +4,11 @@
 # swings) and photographs every gate. The runtime recreates its pipe itself (unlink +
 # mkfifo), so the writer connects only after the pipe appears.
 #
-# v3 — buttons only: boot, sit through the title's skydive, pick a sport on the pointer,
-# then swing with A (forehand) and B (backhand) — runtime-extra/wsr_swing.c turns each
-# press into the gyro + accel gesture the game reads.
+# v8 — watches the opening: the skydive film runs about 270 s on the software renderer, so
+# the script photographs the game every few seconds and asks screen-state.py whether the
+# title screen ("Press A and B together") is up. When it is, it holds A and B together, then
+# photographs the sport map and clicks around it, then swings on the buttons — each press is
+# a real gyro + accel gesture from runtime-extra/wsr_swing.c.
 set -uo pipefail
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -15,7 +17,7 @@ ID=$(python3 -c 'import json; print(json.load(open("game.json"))["id"])')
 [ -x "$HERE/play/wii-recomp" ] || { echo "Build play/ first (scripts/setup-linux.sh)"; exit 1; }
 
 mkdir -p smoke
-rm -f smoke/shot-*.ppm smoke/shot-*.png smoke/run.log smoke/control smoke/route.txt
+rm -f smoke/shot-*.ppm smoke/shot-*.png smoke/run.log smoke/control smoke/route.txt smoke/poll-*.ppm
 
 export DISPLAY=:99
 Xvfb :99 -screen 0 1280x720x24 >/dev/null 2>&1 &
@@ -59,64 +61,86 @@ route() { echo "$(date +%s) $*" >> smoke/route.txt; }
   shot() { printf 'shot %s/smoke/shot-%02d.ppm\n' "$HERE" "$n" >&9; route "shot $n ($1)"; n=$((n + 1)); }
   key() { echo "press $1" >&9; route "press $1"; sleep "${2:-4}"; }
 
-  # 1. Boot: the strap notice, the MotionPlus notice, the save prompt. Three taps, then
-  #    the title screen, which asks for A and B together ("Press A and B together").
-  sleep 12
+  # A photograph into a fixed file, waiting until the runtime has written all of it.
+  snap() {  # snap <name>: leaves the path in SNAP
+    SNAP="$HERE/smoke/$1"
+    rm -f "$SNAP"
+    printf 'shot %s\n' "$SNAP" >&9
+    for i in $(seq 1 40); do [ -s "$SNAP" ] && break; sleep 0.25; done
+    local last=-1 size
+    for i in $(seq 1 20); do
+      size=$(stat -c %s "$SNAP" 2>/dev/null || echo 0)
+      [ "$size" -gt 0 ] && [ "$size" = "$last" ] && break
+      last=$size
+      sleep 0.25
+    done
+  }
+
+  # Look at the screen: two photographs 5 s apart; prints "title ..." when it is the title.
+  screen_now() {
+    snap poll-a.ppm
+    sleep 5
+    snap poll-b.ppm
+    local out state
+    out=$(python3 scripts/screen-state.py "$HERE/smoke/poll-a.ppm" "$HERE/smoke/poll-b.ppm" --stats 2>/dev/null | tr '\n' ' ')
+    state=${out##* }
+    [ "$state" = title ] || state=other
+    echo "$state ${out% *}"
+  }
+
+  # 1. Boot: the strap notice, the MotionPlus notice, the save prompt. Tap A through them.
+  sleep 10
   shot boot
-  for step in 1 2 3; do key a 6; done
-  shot "title"
-  echo "hold a" >&9; echo "hold b" >&9
-  route "hold a + b (the title's Press A and B together)"
-  sleep 1
-  echo "release a" >&9; echo "release b" >&9
-  sleep 5
-  shot "title-ab"
-  sleep 10
-  shot "after-ab"
+  for step in 1 2 3; do key a 5; done
+  shot "after boot"
 
-  # 2. The prompt "You're over the drop zone ... Dive!" has its button mid-screen: the
-  #    pointer on it, then A.
-  echo "pointer 0 0" >&9
-  route "pointer 0 0 (the Dive! button)"
-  sleep 2
-  key a 5
-  shot "dive"
-
-  # 3. The skydive runs to the island; give it time, photographing every 30 s, then the
-  #    title's A+B again in case it comes back.
-  for tick in $(seq 1 4); do
-    sleep 30
-    shot "fall-$tick"
+  # 2. The opening skydive film. Photograph it every few seconds until the title screen
+  #    ("Press A and B together") is up, tapping A along the way in case a prompt shows.
+  found=0
+  for try in $(seq 1 45); do
+    now=$(screen_now)
+    route "watch $try: $now"
+    if [ "${now%% *}" = title ]; then found=1; break; fi
+    echo "press a" >&9
   done
-  echo "hold a" >&9; echo "hold b" >&9
-  route "hold a + b again"
-  sleep 1
-  echo "release a" >&9; echo "release b" >&9
-  sleep 5
-  shot "map"
-  sleep 10
-  shot "map-idle"
+  if [ "$found" = 1 ]; then
+    route "title screen seen"
+  else
+    route "title screen NOT seen, carrying on"
+  fi
+  shot "title"
 
-  # 2. The island map: the pointer picks a sport. Sweep it, click A at each spot, and
+  # 3. The title asks for A and B together. Hold both, let go, then look again.
+  for try in 1 2 3; do
+    echo "hold a" >&9
+    echo "hold b" >&9
+    route "hold a + b (the title's Press A and B together)"
+    sleep 1
+    echo "release a" >&9
+    echo "release b" >&9
+    sleep 6
+    shot "after-ab"
+    now=$(screen_now)
+    route "after a+b try $try: $now"
+    if [ "${now%% *}" != title ]; then break; fi
+  done
+
+  # 4. The sport map: photograph it, move the pointer across it, click A at each spot and
   #    photograph what opens.
-  for gy in 0.25 0.00 -0.25; do
-    for gx in -0.50 0.00 0.50; do
+  shot "map"
+  for gy in -0.30 0.00 0.30; do
+    for gx in -0.40 0.00 0.40; do
       echo "pointer $gx $gy" >&9
       route "pointer $gx $gy"
-      sleep 3
+      sleep 2
       echo "press a" >&9
-      route "pointer-click a"
-      sleep 5
-      shot "sweep $gx $gy"
-      echo "press b" >&9
-      route "press b (back)"
-      sleep 4
+      route "click a at $gx $gy"
+      sleep 3
+      shot "map $gx $gy"
     done
   done
 
-  # 3. Into whatever opened, then swing on buttons: A forehand, B backhand, up and down
-  #    for the pitch swings. Each is a real gyro + accel gesture from the runtime patch.
-  for step in 1 2 3; do key a 5; shot "into-sport-$step"; done
+  # 5. Swing on the buttons: A forehand, B backhand, up and down for the pitch swings.
   for swing in a b up down a b; do
     echo "press $swing" >&9
     route "button swing $swing"
@@ -132,6 +156,7 @@ wait "$WRITER_PID" 2>/dev/null || true
 for i in $(seq 1 20); do kill -0 "$GAME_PID" 2>/dev/null || break; sleep 1; done
 kill "$GAME_PID" 2>/dev/null || true
 wait "$GAME_PID" || true
+rm -f smoke/poll-a.ppm smoke/poll-b.ppm
 
 # Frame-rate unlock check (WII_RECOMP_FPS_LIMIT=0): a short second run without the
 # unheld-frame and control-pipe switches the main run uses. It must start the unlock and
@@ -151,6 +176,11 @@ for ppm in smoke/shot-*.ppm; do
   [ -f "$ppm" ] && python3 scripts/ppm2png.py "$ppm"
 done
 grep -aE '^(textures: game|textures: replaced)' smoke/run.log | sort -u > smoke/textures.txt || true
+echo "--- what each picture looks like (screen-state.py):"
+for ppm in smoke/shot-*.ppm; do
+  [ -f "$ppm" ] || continue
+  echo "$(basename "$ppm"): $(python3 scripts/screen-state.py "$ppm" 2>/dev/null || echo unknown)"
+done | tee smoke/screens.txt
 {
   grep -a '^fps ' smoke/run.log | awk '{ v=$2+0; s+=v; n++; if (n==1 || v<min) min=v; if (v>max) max=v } END { if (n) printf "frames per second (FPS_LOG, %d s): avg %.1f, min %.1f, max %.1f\n", n, s/n, min, max; else print "fps: no FPS_LOG lines in the log" }'
   grep -a '^frame ' smoke/run.log | awk '{ print $2+0 }' | sort -n > smoke/frame-times.txt

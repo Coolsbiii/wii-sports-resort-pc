@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Wii Sports Resort launcher: a small settings menu, then the game with those settings.
+# Wii Sports Resort launcher: press Enter to play, or pick a setting from the short menu.
 #
 #   play/launch.sh
 #
@@ -228,37 +228,59 @@ EOF
 menu() {
   while true; do
     echo
-    echo "Wii Sports Resort"
-    echo " 1) Picture size       $(picture_name "$PICTURE")"
-    echo " 2) Start fullscreen   $FULLSCREEN"
-    echo " 3) Sound              $SOUND"
-    echo " 4) Player 1's remote  ${ATTACH[0]}"
-    echo " 5) Player 2's remote  ${ATTACH[1]}"
-    echo " 6) Player 3's remote  ${ATTACH[2]}"
-    echo " 7) Player 4's remote  ${ATTACH[3]}"
-    echo " 8) Save data          start from: $SAVE_CHOICE"
-    echo " 9) Controls           keyboard, mouse and controller bindings"
-    echo "10) MotionPlus         $MOTIONPLUS (every sport in this game needs it)"
-    echo "11) Swing profile      $PROFILE (per-sport button-swing tuning)"
-    echo "12) Frame rate         $FRAMERATE (60 = the game's own, 0 = unlimited)"
-    echo " p) Play"
-    echo " q) Quit"
-    printf 'Choose: '
+    echo "=================================================="
+    echo "  Wii Sports Resort - PC"
+    echo "  Press Enter to play.  Controls: mouse + keyboard."
+    echo "=================================================="
+    echo "  Picture: $(picture_name "$PICTURE")   Full screen: $FULLSCREEN   Sound: $SOUND"
+    echo
+    echo "  1) Play now"
+    echo "  2) Picture quality   $(picture_name "$PICTURE")"
+    echo "  3) Full screen       $FULLSCREEN"
+    echo "  4) Sound             $SOUND"
+    echo "  5) Controls          keys, mouse and controller"
+    echo "  6) More settings     remotes, MotionPlus, swing profile, frame rate, saves"
+    echo "  q) Quit"
+    printf 'Choice (Enter = play): '
     local answer
     IFS= read -r answer || answer=q
     case "$answer" in
-      1) pick 'Picture size' "${PICTURE_NAMES[@]}" && PICTURE=${PICTURE_VALUES[$((REPLY - 1))]} ;;
-      2) if [ "$FULLSCREEN" = yes ]; then FULLSCREEN=no; else FULLSCREEN=yes; fi ;;
-      3) if [ "$SOUND" = yes ]; then SOUND=no; else SOUND=yes; fi ;;
-      4|5|6|7) change_attachment $((answer - 4)) ;;
-      8) saves_menu ;;
-      9) echo; controls_text; printf 'Press Enter to go back: '; read -r _ || true ;;
-      10) if [ "$MOTIONPLUS" = yes ]; then MOTIONPLUS=no; else MOTIONPLUS=yes; fi ;;
-      11) pick 'Swing profile' "${PROFILE_NAMES[@]}" && PROFILE=${PROFILES[$((REPLY - 1))]} ;;
-      12) pick 'Frame rate' "${FRAMERATE_NAMES[@]}" && FRAMERATE=${FRAMERATES[$((REPLY - 1))]} ;;
-      p|P|'') return 0 ;;
+      ''|1|p|P) return 0 ;;
+      2) pick 'Picture quality' "${PICTURE_NAMES[@]}" && PICTURE=${PICTURE_VALUES[$((REPLY - 1))]} ;;
+      3) if [ "$FULLSCREEN" = yes ]; then FULLSCREEN=no; else FULLSCREEN=yes; fi ;;
+      4) if [ "$SOUND" = yes ]; then SOUND=no; else SOUND=yes; fi ;;
+      5) echo; controls_text; printf 'Press Enter to go back: '; read -r _ || true ;;
+      6) more_menu ;;
       q|Q) exit 0 ;;
-      *) echo "  p to play, q to quit, or a number from 1 to 12." ;;
+      *) echo "  Enter to play, q to quit, or a number from 1 to 6." ;;
+    esac
+  done
+}
+
+more_menu() {
+  while true; do
+    echo
+    echo "More settings"
+    echo "  1) Player 1's remote  ${ATTACH[0]}"
+    echo "  2) Player 2's remote  ${ATTACH[1]}"
+    echo "  3) Player 3's remote  ${ATTACH[2]}"
+    echo "  4) Player 4's remote  ${ATTACH[3]}"
+    echo "  5) Save data          start from: $SAVE_CHOICE"
+    echo "  6) MotionPlus         $MOTIONPLUS (every sport in this game needs it)"
+    echo "  7) Swing profile      $PROFILE (per-sport button-swing tuning)"
+    echo "  8) Frame rate         $FRAMERATE (60 = the game's own, 0 = unlimited)"
+    echo "  b) Back"
+    printf 'Choose: '
+    local answer
+    IFS= read -r answer || answer=b
+    case "$answer" in
+      1|2|3|4) change_attachment $((answer - 1)) ;;
+      5) saves_menu ;;
+      6) if [ "$MOTIONPLUS" = yes ]; then MOTIONPLUS=no; else MOTIONPLUS=yes; fi ;;
+      7) pick 'Swing profile' "${PROFILE_NAMES[@]}" && PROFILE=${PROFILES[$((REPLY - 1))]} ;;
+      8) pick 'Frame rate' "${FRAMERATE_NAMES[@]}" && FRAMERATE=${FRAMERATES[$((REPLY - 1))]} ;;
+      b|B|'') return 0 ;;
+      *) echo "  b to go back, or a number from 1 to 8." ;;
     esac
   done
 }

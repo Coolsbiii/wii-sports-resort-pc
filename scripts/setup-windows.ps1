@@ -175,6 +175,6 @@ New-Item -ItemType Directory -Force "$play\mods\textures" | Out-Null
 Copy-Item "$here\runtime-extra\HD-TEXTURES.md" "$play\HD-TEXTURES.txt" -Force
 
 Write-Host ""
-Write-Host "Done. Start the game with $play\Play.bat"
-Write-Host "Settings (picture size, full screen, sound, each remote's attachment): $play\Launch.bat"
-Write-Host "Controls are written to play\controllers.ini on the first start (Enter = A, mouse = pointer)."
+Write-Host "Done. Double-click $play\Launch.bat and press Play ($play\Play.bat starts the game straight away)."
+Write-Host "Picture quality and full screen are on the first window; more settings are behind More settings."
+Write-Host "Controls are written to play\controllers.ini on the first start (E = A, mouse = pointer, WASD = swings)."

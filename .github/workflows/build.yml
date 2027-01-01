@@ -70,6 +70,7 @@ jobs:
             smoke/run.log
             smoke/unlocked.log
             smoke/textures.txt
+            smoke/screens.txt
           if-no-files-found: ignore
 
       - name: Build the HD texture pack

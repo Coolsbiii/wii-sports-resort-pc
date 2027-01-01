@@ -72,6 +72,10 @@ for ($attempt = 1; $attempt -le 5; $attempt++) {
   Pop-Location
   if (-not $uploadCode) { break }
   Start-Sleep -Seconds 10
+  & gh release view $tag *> $null
+  if ($LASTEXITCODE) {
+    & gh release create $tag --title "Latest build" --notes "Rolling native port builds made in CI from the USA disc (RZTE01). The archives contain the game's data, prepared for your own use. Windows: one LZMA zip (7-Zip/WinRAR) - unzip, open play\\Launch.bat. Play-test screenshots: the playtest release."
+  }
 }
 if ($uploadCode) { throw "gh release upload failed" }
 
