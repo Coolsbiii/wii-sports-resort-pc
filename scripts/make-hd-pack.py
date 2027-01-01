@@ -10,7 +10,11 @@ With --sheet it also writes RZTE01-sheet.png (a numbered grid of the small textu
 button icons, fonts and cursor are among them) and RZTE01-sheet.txt (what each number is),
 so the textures that draw the game's Wii Remote prompts can be found by eye.
 
-usage: make-hd-pack.py <dump folder> <out folder> [scale] [--sheet]
+With --merge <existing zip> the textures already in that pack are carried into the new one
+unless this run decoded them again, so a play test that stops earlier than the last one
+never shrinks the published pack.
+
+usage: make-hd-pack.py <dump folder> <out folder> [scale] [--sheet] [--merge <old.zip>]
 """
 import sys
 import zipfile
@@ -60,11 +64,30 @@ def contact_sheet(src, out):
 def main():
     if len(sys.argv) < 3:
         sys.exit(__doc__)
-    src, out = Path(sys.argv[1]), Path(sys.argv[2])
-    numbers = [a for a in sys.argv[3:] if not a.startswith("--")]
+    args = sys.argv[1:]
+    merge = None
+    if "--merge" in args:
+        at = args.index("--merge")
+        if at + 1 >= len(args):
+            sys.exit("--merge needs the existing zip")
+        merge = Path(args[at + 1])
+        del args[at:at + 2]
+    src, out = Path(args[0]), Path(args[1])
+    numbers = [a for a in args[2:] if not a.startswith("--")]
     scale = int(numbers[0]) if numbers else 2
     pack = out / "RZTE01"
     pack.mkdir(parents=True, exist_ok=True)
+    merged = 0
+    if merge and merge.exists():
+        with zipfile.ZipFile(merge) as old:
+            for member in old.namelist():
+                if not member.endswith(".png"):
+                    continue
+                target = pack / Path(member).name
+                if not target.exists():
+                    target.write_bytes(old.read(member))
+                    merged += 1
+        print(f"kept {merged} texture(s) from {merge}")
     made = 0
     for ppm in sorted(src.glob("tex1_*.ppm")):
         try:
@@ -80,7 +103,7 @@ def main():
     with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as z:
         for png in sorted(pack.glob("*.png")):
             z.write(png, "RZTE01/" + png.name)
-    print(f"hd pack: {made} textures, {archive.stat().st_size // 1048576} MB zip at {archive}")
+    print(f"hd pack: {made} textures this run, {merged} kept, {archive.stat().st_size // 1048576} MB zip at {archive}")
     if "--sheet" in sys.argv:
         count = contact_sheet(src, out)
         print(f"contact sheet: {count} textures up to {SHEET_LIMIT} px at {out / 'RZTE01-sheet.png'}")

@@ -84,11 +84,17 @@ jobs:
 
       - name: Build the HD texture pack
         continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           # The textures the smoke run decoded, upscaled 2x into a Dolphin-named pack, plus
-          # a numbered contact sheet of the small ones (the button icons among them).
+          # a numbered contact sheet of the small ones (the button icons among them). The
+          # textures already on the release are carried in, so a run that stops earlier
+          # never shrinks the pack.
           python3 -m pip install --quiet pillow || true
-          python3 scripts/make-hd-pack.py smoke/textures-dump hd-pack 2 --sheet || true
+          mkdir -p hd-old
+          gh release download hd-pack --pattern RZTE01-hd.zip --dir hd-old --clobber || true
+          python3 scripts/make-hd-pack.py smoke/textures-dump hd-pack 2 --sheet --merge hd-old/RZTE01-hd.zip || true
           ls -la hd-pack 2>/dev/null || true
 
       - name: Publish the HD texture pack
