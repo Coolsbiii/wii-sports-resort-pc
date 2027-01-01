@@ -4,13 +4,13 @@
 # swings) and photographs every gate. The runtime recreates its pipe itself (unlink +
 # mkfifo), so the writer connects only after the pipe appears.
 #
-# v12 — watches the opening: the skydive film runs about four minutes on the software
+# v13 — watches the opening: the skydive film runs about four minutes on the software
 # renderer, so the script photographs the game every few seconds and asks screen-state.py
 # whether the picture is moving, still, or the title screen itself ("Press A and B
 # together", matched against a thumbnail of it). On the title it holds A and B together,
-# photographs the sport select screen, clicks Table Tennis, waits out the ~25 s load, picks
-# 1 player, walks the menus with A and swings on the buttons — each press a real gyro +
-# accel gesture from runtime-extra/wsr_swing.c.
+# photographs the sport select screen, clicks Table Tennis, waits out the load, clicks
+# Match, walks the menus with A and swings on the buttons — each press a real gyro + accel
+# gesture from runtime-extra/wsr_swing.c.
 set -uo pipefail
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -165,7 +165,7 @@ route() { echo "$(date +%s) $*" >> smoke/route.txt; }
 
   # 3. The sport select screen (12 sports in a 4x3 grid): photograph it, put the hand on
   #    Table Tennis (pointer -0.13 -0.30 lands on that tile), click it, and give the game
-  #    the ~25 s it takes to load the sport's own screen.
+  #    the time it takes to load the sport's own screen (about a minute on Lavapipe).
   sleep 8
   shot "sport select"
   echo "pointer -0.13 -0.30" >&9
@@ -174,23 +174,24 @@ route() { echo "$(date +%s) $*" >> smoke/route.txt; }
   shot "hover tennis"
   echo "press a" >&9
   route "click Table Tennis"
-  sleep 25
-  shot "select players"
-  # 4. On the "Table Tennis Match - Select Players" screen the hand sits on 2 players;
-  #    move it left onto 1 player (pointer -0.64 -0.30), photograph the hover, click, and
-  #    then A through whatever follows (Mii, event, tips, the match), a picture each step.
-  echo "pointer -0.64 -0.30" >&9
-  route "pointer -0.64 -0.30 (1 player)"
+  sleep 45
+  shot "tennis menu"
+  # 4. The Table Tennis menu: "Match" (the button that holds the Mii) is at the middle of
+  #    the screen; the hand's point is at (306, 244) + (352, 190) * pointer in the 608x456
+  #    shot, so pointer 0.00 -0.35 lands on it. Click it, then A through whatever follows
+  #    (Mii, difficulty, tips, the match), a picture each step.
+  echo "pointer 0.00 -0.35" >&9
+  route "pointer 0.00 -0.35 (Match)"
   sleep 3
-  shot "hover 1 player"
+  shot "hover match"
   echo "press a" >&9
-  route "click 1 player"
-  sleep 6
-  shot "after 1 player"
+  route "click Match"
+  sleep 12
+  shot "after match"
   for step in $(seq 1 10); do
     echo "press a" >&9
     route "press a (step $step)"
-    sleep 4
+    sleep 5
     shot "step $step"
   done
 
