@@ -137,7 +137,7 @@ Licensed GPL-3.0 (see `LICENSE`). Credits in `CREDITS.md`. Not affiliated with o
 
 ## Still open
 
-- the play test's route through the island map to a match (the pointer's positions on this game's
-  menus are being mapped from the shots on the `playtest` release);
+- the play test drives Table Tennis by itself from boot to the match (the route and its
+  coordinates are in `docs/PLAYTEST.md`); a second sport in gameplay is next;
 - which way each sport reads the swing's sign — a flipped forehand is one line in the mix table;
 - per-sport profiles are tuning you pick, not something the port knows from the sport on screen.

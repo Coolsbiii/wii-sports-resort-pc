@@ -24,8 +24,13 @@ takes input (`WII_RECOMP_CONTROL`), photographs each gate and writes the frame t
    on Select a Mii (`pointer -0.22 -0.20`), clicks Continue on the "your data will not be
    saved" warning (`pointer 0.17 0.74`) and OK on Select Players (`pointer 0.41 -0.13`),
    photographing every step, then swings on the buttons.
-5. **Button swings.** Presses A, B, up and down on the remote — each press becomes a real
-   gyro + accel gesture in `runtime-extra/wsr_swing.c` — and photographs after each.
+5. **The match.** After clicking OK on Select Players it waits 45 s for the court to load
+   (the load runs up to 80 s on lavapipe and the game queues presses made during it), then
+   swings on the buttons for two minutes — A, B, up and down in turn, a real gyro + accel
+   gesture in `runtime-extra/wsr_swing.c` each time — photographing every second round and
+   comparing two shots 4 s apart every fourth one to see whether the court is alive; then six
+   more A swings (the serve) and a last look. `route.txt` carries the verdicts
+   (`play 4: moving pale=… changed=…`).
 
 ## Where the evidence goes
 
@@ -44,3 +49,13 @@ lavapipe draws in software: the game runs in slow motion under it (about 0.4× i
 too). Waits in the script are generous on purpose. The frame-rate numbers in `fps.txt` say
 nothing about a real GPU — they are there to catch a change that makes the port ten times
 slower, not to judge it.
+
+## The script never waits without a limit
+
+A run of the play test that hangs publishes nothing, so every wait is bounded: the watch
+loop stops after `SMOKE_WATCH` seconds (900 by default) even if the game has stopped
+answering, the control pipe is opened read-write so the writer cannot block on it, the game
+is stopped with SIGTERM, then SIGKILL five seconds later, plus `pkill -9 -x wii-recomp` (GNU
+`timeout` forwards SIGTERM and keeps waiting for a child that never answers), and the
+workflow caps the smoke step at 40 minutes. The smoke's pictures and logs are uploaded even
+when the step fails.

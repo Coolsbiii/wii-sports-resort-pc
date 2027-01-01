@@ -26,6 +26,15 @@ the name to give an HD file made for a texture. The CI play test writes those li
 To keep a pack somewhere else, point `WII_RECOMP_HD_TEXTURES` at its folder instead of using
 `play\mods\textures`.
 
+## Xbox glyph pack
+
+**`RZTE01-xbox.zip` on the `hd-pack` release** swaps the game's Wii Remote button prompts for
+Xbox controller glyphs (A / B / X / Y, bumpers, triggers, d-pad). It is built by
+`scripts/make-xbox-pack.py` from the texture names listed in its `MAPPING` table, which are
+the prompt textures picked out on the `glyphs-sheet*.png` contact sheets. It is a normal
+pack: unzip it into `play\mods\textures` beside the HD textures (both folders are read), and
+any prompt texture not in the pack keeps the game's own picture.
+
 ## How a replacement is named
 
 The loader reads the Dolphin texture pack naming, in any folder under `mods\textures`:
