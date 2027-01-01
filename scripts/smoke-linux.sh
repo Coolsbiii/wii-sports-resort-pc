@@ -4,12 +4,12 @@
 # swings) and photographs every gate. The runtime recreates its pipe itself (unlink +
 # mkfifo), so the writer connects only after the pipe appears.
 #
-# v16 — watches the opening: the skydive film runs about four minutes on the software
+# v17 — watches the opening: the skydive film runs about four minutes on the software
 # renderer, so the script photographs the game every few seconds and asks screen-state.py
 # whether the picture is moving, still, or the title screen itself ("Press A and B
 # together", matched against a thumbnail of it). On the title it holds A and B together,
 # photographs the sport select screen, clicks Table Tennis, waits out the load, clicks
-# Match, picks 1 player on Select Players, walks the menus with A and swings on the
+# Match, picks the first Mii on Select a Mii, walks the menus with A and swings on the
 # buttons — each press a real gyro + accel gesture from runtime-extra/wsr_swing.c.
 set -uo pipefail
 
@@ -174,29 +174,50 @@ route() { echo "$(date +%s) $*" >> smoke/route.txt; }
   route "click Table Tennis"
   sleep 80
   shot "tennis menu"
-  # 4. Click Match (the hand sits on it), wait ~35 s for the Select Players screen (the
-  #    hand rests on "2 players"), move the pointer left onto "1 player", photograph the
-  #    hover, click it, then A through what follows (Mii, difficulty, tips, the match).
+  # 4. Click Match (the hand sits on it), wait for the how-to card ("Score 6 points first
+  #    to win... OK (A)"), confirm it, and on Select Players the hand sits on "1 player"
+  #    at pointer -0.52 -0.20 (measured map (306,244)+(352,190)*pointer): click it, clear
+  #    the "no Mii characters" note (two A's) and land on Select a Mii.
   echo "press a" >&9
   route "click Match"
   sleep 35
-  shot "select players"
   echo "pointer -0.52 -0.20" >&9
   route "pointer -0.52 -0.20 (1 player tile)"
   sleep 3
-  shot "hover 1 player"
+  shot "how-to"
+  echo "press a" >&9
+  route "press a (how-to OK)"
+  sleep 8
+  shot "select players"
   echo "press a" >&9
   route "click 1 player"
   sleep 8
   shot "after 1 player"
-  for step in $(seq 1 8); do
+  for step in 1 2 3; do
+    echo "press a" >&9
+    route "press a (mii note $step)"
+    sleep 6
+    shot "mii note $step"
+  done
+  # 5. Select a Mii: the console tab holds six Miis in a 4x2 grid, the first at (215,185)
+  #    in the shot -> pointer -0.26 -0.31. Click it, then A through what follows
+  #    (difficulty, tips, the match), a picture each step.
+  echo "pointer -0.26 -0.31" >&9
+  route "pointer -0.26 -0.31 (first Mii)"
+  sleep 3
+  shot "hover mii"
+  echo "press a" >&9
+  route "click the Mii"
+  sleep 8
+  shot "after mii"
+  for step in $(seq 1 6); do
     echo "press a" >&9
     route "press a (step $step)"
     sleep 5
     shot "step $step"
   done
 
-  # 5. Swing on the buttons: A forehand, B backhand, up and down for the pitch swings.
+  # 6. Swing on the buttons: A forehand, B backhand, up and down for the pitch swings.
   for swing in a b up down a b; do
     echo "press $swing" >&9
     route "button swing $swing"
