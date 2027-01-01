@@ -112,16 +112,28 @@ for Wii Sports or Wii Sports Resort, so a run has to pick the second one on the 
 - `recomp/tools/autoplay/autoplay.py look|explore|setup` is upstream's own picture-driven driver
   (needs macOS text recognition for `explore`; `look` only photographs).
 
-## The play test's route (`scripts/smoke-linux.sh` v9)
+## The play test's route (`scripts/smoke-linux.sh` v20)
 
 - The opening film runs about four minutes on Lavapipe (the game drops to ~0.4× speed) and
   ignores input while it plays. After it, the game shows the "Wii Sports Resort" logo card
   (it reads `Sports2.dat` and `banner.bin` there) and then the title screen, which only
   takes **A and B together** ("Press A and B together").
 - So the smoke photographs the game every few seconds and runs `scripts/screen-state.py` on
-  two shots 4 s apart: `moving` = the film, `title` = a still, pale screen (a notice, the
-  logo card or the title). It taps A through the boot notices, then holds A and B together
-  (and taps A) on every still title screen until the screen changes, photographs what
-  opened, clicks a 3×3 pointer grid across it and swings on the buttons.
-- `route.txt` records every command and what the screen looked like; `screens.txt` classifies every
-  saved shot. Both go to the `playtest` release with the PNGs.
+  two shots 4 s apart: `moving` = the film, `title` = a still screen that matches a 12×9 grey
+  thumbnail of the title screen (`TITLE_TOLERANCE` 12; the logo card and notices stay 40+
+  away), `still` = anything else stopped. It taps A through the boot notices (one tap on
+  every other still pass, capped at 12 — held buttons are queued by the game during loads),
+  then on `title` holds A and B together, photographs, and goes on once the screen changes.
+- **The pointer map**, measured on every screen: the fingertip is
+  `(306,244) + (352,190) × pointer` in the 608×456 shot, and the hand snaps to whatever item
+  it hovers. A pointer change shows only after the screen/pointer change registers, so the
+  script waits 3–4 s after each `pointer` before it clicks. The game takes 25–80 s per load
+  on Lavapipe and queues A presses sent during one.
+- Route after the title: sport select → **Table Tennis** (`pointer -0.13 -0.30`) → wait 80 s
+  → Match (A) → wait 35 s → how-to card OK (A) → Select Players → 1 player
+  (`pointer -0.52 -0.20`) → "no Mii characters" note (A) → wait 30 s → Select a Mii → first
+  Mii face (`pointer -0.22 -0.20`) → "your data will not be saved" → Continue
+  (`pointer 0.17 0.74`) → OK! on Select Players (`pointer 0.41 -0.13`) → wait 30 s → four A
+  steps → six button swings (A, B, up, down, A, B) with a photograph after each.
+- `route.txt` records every command and what the screen looked like; `screens.txt` classifies
+  every saved shot. Both go to the `playtest` release with the PNGs.
