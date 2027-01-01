@@ -4,13 +4,13 @@
 # swings) and photographs every gate. The runtime recreates its pipe itself (unlink +
 # mkfifo), so the writer connects only after the pipe appears.
 #
-# v13 — watches the opening: the skydive film runs about four minutes on the software
+# v14 — watches the opening: the skydive film runs about four minutes on the software
 # renderer, so the script photographs the game every few seconds and asks screen-state.py
 # whether the picture is moving, still, or the title screen itself ("Press A and B
 # together", matched against a thumbnail of it). On the title it holds A and B together,
-# photographs the sport select screen, clicks Table Tennis, waits out the load, clicks
-# Match, walks the menus with A and swings on the buttons — each press a real gyro + accel
-# gesture from runtime-extra/wsr_swing.c.
+# photographs the sport select screen, clicks Table Tennis, waits out the load, moves the
+# hand to 1 player on Select Players, walks the menus with A and swings on the buttons —
+# each press a real gyro + accel gesture from runtime-extra/wsr_swing.c.
 set -uo pipefail
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -103,6 +103,7 @@ route() { echo "$(date +%s) $*" >> smoke/route.txt; }
   #    A still screen that is not the title (the logo card, a fade) gets a gentle tap.
   seen_motion=0
   advanced=0
+  still_taps=0
   tries=0
   while [ "$tries" -lt 90 ]; do
     tries=$((tries + 1))
@@ -146,48 +147,46 @@ route() { echo "$(date +%s) $*" >> smoke/route.txt; }
       fi
       continue
     fi
-    # A still screen that is not the title screen (the logo card, a fade): tap A, and on
-    # every other pass A and B together, in case it asks for either.
-    if [ $((tries % 2)) -eq 0 ]; then
-      echo "hold a" >&9
-      echo "hold b" >&9
-      sleep 1
-      echo "release a" >&9
-      echo "release b" >&9
-      route "still screen: a + b"
-    else
+    # A still screen that is not the title screen: the logo card, a fade, a notice. Tap
+    # A every other pass — never A and B together, which would start the title screen
+    # the moment it shows up, before the next photograph could see it. Twelve taps are
+    # plenty for the boot notices; after that the watch only looks.
+    if [ $((tries % 2)) -eq 0 ] && [ "$still_taps" -lt 12 ]; then
       echo "press a" >&9
       route "still screen: tap a"
+      still_taps=$((still_taps + 1))
     fi
     sleep 3
   done
   route "watch done: seen_motion=$seen_motion advanced=$advanced tries=$tries"
 
-  # 3. The sport select screen (12 sports in a 4x3 grid): photograph it, put the hand on
-  #    Table Tennis (pointer -0.13 -0.30 lands on that tile), click it, and give the game
-  #    the time it takes to load the sport's own screen (about a minute on Lavapipe).
+  # 3. The sport select screen (12 sports in a 4x3 grid): the hand rests on Table Tennis;
+  #    point at it, click, and give the game the time it takes to load the sport (~70 s on
+  #    Lavapipe: a title card, then "Table Tennis Match - Select Players").
   sleep 8
   shot "sport select"
   echo "pointer -0.13 -0.30" >&9
   route "pointer -0.13 -0.30 (Table Tennis tile)"
-  sleep 3
-  shot "hover tennis"
+  sleep 2
   echo "press a" >&9
   route "click Table Tennis"
-  sleep 45
-  shot "tennis menu"
-  # 4. The Table Tennis menu: "Match" (the button that holds the Mii) is at the middle of
-  #    the screen; the hand's point is at (306, 244) + (352, 190) * pointer in the 608x456
-  #    shot, so pointer 0.00 -0.35 lands on it. Click it, then A through whatever follows
+  sleep 70
+  shot "after tennis click"
+  # 4. Select Players: the hand rests on "2 players". Try the D-pad and the pointer to move
+  #    it onto "1 player", photographing each, then click and A through what follows
   #    (Mii, difficulty, tips, the match), a picture each step.
-  echo "pointer 0.00 -0.35" >&9
-  route "pointer 0.00 -0.35 (Match)"
+  echo "press left" >&9
+  route "press left (D-pad, towards 1 player)"
+  sleep 2
+  shot "after left"
+  echo "pointer -0.75 -0.30" >&9
+  route "pointer -0.75 -0.30 (towards 1 player)"
   sleep 3
-  shot "hover match"
+  shot "after pointer left"
   echo "press a" >&9
-  route "click Match"
-  sleep 12
-  shot "after match"
+  route "click 1 player"
+  sleep 6
+  shot "after click 1 player"
   for step in $(seq 1 10); do
     echo "press a" >&9
     route "press a (step $step)"
