@@ -4,13 +4,14 @@
 # swings) and photographs every gate. The runtime recreates its pipe itself (unlink +
 # mkfifo), so the writer connects only after the pipe appears.
 #
-# v18 — watches the opening: the skydive film runs about four minutes on the software
+# v19 — watches the opening: the skydive film runs about four minutes on the software
 # renderer, so the script photographs the game every few seconds and asks screen-state.py
 # whether the picture is moving, still, or the title screen itself ("Press A and B
 # together", matched against a thumbnail of it). On the title it holds A and B together,
 # photographs the sport select screen, clicks Table Tennis, waits out the load, clicks
-# Match, picks 1 player, picks a Mii, clicks Continue, walks the menus with A and swings
-# on the buttons — each press a real gyro + accel gesture from runtime-extra/wsr_swing.c.
+# Match, picks 1 player, picks a Mii (Continue on the warning), clicks OK on Select
+# Players, then swings on the buttons — each press a real gyro + accel gesture from
+# runtime-extra/wsr_swing.c.
 set -uo pipefail
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -197,34 +198,44 @@ route() { echo "$(date +%s) $*" >> smoke/route.txt; }
   route "press a (mii note OK)"
   sleep 10
   shot "select a mii"
-  # 5. Select a Mii: it takes ~25 s to load (it ignores A until then). The hand sits on
-  #    the first (blank) slot at pointer -0.52 -0.20; a couple of A presses pick it and
-  #    open the warning "If you select this Mii, your data will not be saved" with Back /
-  #    Continue. Move the hand onto Continue at (365,385) — pointer 0.17 0.74 — click it,
-  #    then A through what follows (the match load, tips, the match itself).
-  sleep 25
-  for pick in 1 2; do
+  # 5. Select a Mii: it loads slowly and the hand rests on the first (blank) slot at
+  #    pointer -0.52 -0.20. Wait 40 s, pick it (three A presses, a shot each): the game
+  #    asks "If you select this Mii, your data will not be saved" with Back / Continue.
+  #    Move the hand onto Continue at (365,385) — pointer 0.17 0.74 — and click it.
+  sleep 40
+  for pick in 1 2 3; do
     echo "press a" >&9
     route "pick the Mii ($pick)"
-    sleep 6
+    sleep 8
     shot "pick $pick"
   done
   echo "pointer 0.17 0.74" >&9
   route "pointer 0.17 0.74 (Continue)"
-  sleep 3
+  sleep 4
   shot "hover continue"
   echo "press a" >&9
   route "click Continue"
-  sleep 15
+  sleep 12
   shot "after continue"
-  for step in $(seq 1 8); do
+  # 6. Back on Select Players with the Mii set: the OK button (the remote with "OK!" in
+  #    the right-hand panel) is at (485,225) -> pointer 0.51 -0.10. Click it and give the
+  #    match time to load, then swing on the buttons.
+  echo "pointer 0.51 -0.10" >&9
+  route "pointer 0.51 -0.10 (OK button)"
+  sleep 4
+  shot "hover ok"
+  echo "press a" >&9
+  route "click OK"
+  sleep 30
+  shot "after ok"
+  for step in $(seq 1 4); do
     echo "press a" >&9
     route "press a (step $step)"
-    sleep 5
+    sleep 6
     shot "step $step"
   done
 
-  # 6. Swing on the buttons: A forehand, B backhand, up and down for the pitch swings.
+  # 7. Swing on the buttons: A forehand, B backhand, up and down for the pitch swings.
   for swing in a b up down a b; do
     echo "press $swing" >&9
     route "button swing $swing"
