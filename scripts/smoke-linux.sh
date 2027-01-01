@@ -98,6 +98,7 @@ route() { echo "$(date +%s) $*" >> smoke/route.txt; }
   shot boot
   for step in 1 2 3 4 5 6; do key a 4; done
   shot "after boot"
+  # (pointer map measured from the shots: fingertip = (306,244) + (352,190) * pointer)
 
   # 2. The opening film, then the title sequence. Watch the screen until the film has
   #    played (moving pictures) and the title screen itself answers to A and B together.
