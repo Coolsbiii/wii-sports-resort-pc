@@ -11,6 +11,14 @@ on:
 permissions:
   contents: write
 
+# One build at a time: two runs finishing together upload to the same rolling releases
+# (GitHub answers one of them with a 404 or a 500), and the play-test pictures of two runs
+# landing on the `playtest` release at once mix two routes into one set of shot files.
+# A newer push replaces the pending run, so a burst of commits tests only the latest.
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   linux:
     name: Linux build (x86-64)
@@ -107,7 +115,9 @@ jobs:
           [ -d smoke ] || exit 0
           gh release view playtest >/dev/null 2>&1 || gh release create playtest --title "Play test" \
             --notes "Screenshots and the frame-rate report from the headless play test (Xvfb + lavapipe): what the native port draws, step by step. These pictures show the game's content: yours to look at, not to share."
-          files=$(find smoke -maxdepth 1 -type f \( -name 'shot-*.png' -o -name 'fps.txt' -o -name 'route.txt' -o -name 'run.log' \) -printf '%p\n' 2>/dev/null || true)
+          files=$(find smoke -maxdepth 1 -type f \( -name 'shot-*.png' -o -name 'fps.txt' -o -name 'route.txt' -o -name 'run.log' -o -name 'screens.txt' -o -name 'textures.txt' \) -printf '%p\n' 2>/dev/null || true)
+          printf 'run %s commit %s\n' "${GITHUB_RUN_NUMBER:-?}" "${GITHUB_SHA:-?}" > smoke/run-id.txt
+          files="$files smoke/run-id.txt"
           [ -n "$files" ] || exit 0
           for attempt in 1 2 3 4 5; do
             if gh release upload playtest $files --clobber; then break; fi

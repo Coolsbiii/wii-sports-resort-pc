@@ -71,6 +71,7 @@ mkdir -p play/mods/textures
 : > "play/mods/textures/tex1_128x128_0123456789abcdef_14.png"
 
 route() { echo "$(date +%s) $*" >> smoke/route.txt; }
+route "run ${GITHUB_RUN_NUMBER:-local} commit ${GITHUB_SHA:-none}"
 
 (
   for i in $(seq 1 120); do [ -p "$PIPE_PATH" ] && break; sleep 1; done
