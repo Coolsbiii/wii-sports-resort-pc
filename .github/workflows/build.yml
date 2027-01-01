@@ -11,19 +11,19 @@ on:
 permissions:
   contents: write
 
-# One build at a time: two runs finishing together upload to the same rolling releases
-# (GitHub answers one of them with a 404 or a 500), and the play-test pictures of two runs
-# landing on the `playtest` release at once mix two routes into one set of shot files.
-# A newer push replaces the pending run, so a burst of commits tests only the latest.
-concurrency:
-  group: build-${{ github.ref }}
-  cancel-in-progress: false
-
 jobs:
   linux:
     name: Linux build (x86-64)
     runs-on: ubuntu-latest
     timeout-minutes: 300
+    # One Linux play test at a time: two runs finishing together upload to the same rolling
+    # releases (GitHub answers one of them with a 404 or a 500), and the play-test pictures
+    # of two runs landing on the `playtest` release at once mix two routes into one set of
+    # shot files. A newer push replaces the pending Linux run, so a burst of commits tests
+    # only the latest; the Windows job is independent and does not hold it up.
+    concurrency:
+      group: build-linux-${{ github.ref }}
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
 
@@ -126,9 +126,14 @@ jobs:
           printf 'run %s commit %s\n' "${GITHUB_RUN_NUMBER:-?}" "${GITHUB_SHA:-?}" > smoke/run-id.txt
           files="$files smoke/run-id.txt"
           [ -n "$files" ] || exit 0
-          for attempt in 1 2 3 4 5; do
-            if gh release upload playtest $files --clobber; then break; fi
-            sleep 10
+          # One file at a time with its own retry: GitHub sometimes answers a single asset
+          # with a 500, and one retry of the whole list used to leave the rest unpublished.
+          for f in $files; do
+            for attempt in 1 2 3 4 5 6; do
+              if gh release upload playtest "$f" --clobber; then break; fi
+              echo "retrying $f ($attempt)"
+              sleep 4
+            done
           done
           true
 

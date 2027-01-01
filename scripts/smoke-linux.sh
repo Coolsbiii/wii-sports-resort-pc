@@ -88,6 +88,9 @@ route "run ${GITHUB_RUN_NUMBER:-local} commit ${GITHUB_SHA:-none}"
   n=1
   shot() { printf 'shot %s/smoke/shot-%02d.ppm\n' "$HERE" "$n" >&9; route "shot $n ($1)"; n=$((n + 1)); }
   key() { echo "press $1" >&9; route "press $1"; sleep "${2:-4}"; }
+  # A press held long enough for the game to see it: on the software renderer the game can be
+  # down to a few frames a second, and a tap shorter than a frame is missed.
+  tap() { echo "hold $1" >&9; sleep 0.6; echo "release $1" >&9; route "tap $1"; }
 
   # A photograph into a fixed file, waiting until the runtime has written all of it.
   snap() {  # snap <name>: leaves the path in SNAP
@@ -219,7 +222,7 @@ route "run ${GITHUB_RUN_NUMBER:-local} commit ${GITHUB_SHA:-none}"
       printf 'pointer %s %s\n' "$px" "$py" >&9
       route "$label: pointer $px $py (try $attempt)"
       sleep 3
-      echo "press a" >&9
+      tap a
       route "$label: click (try $attempt)"
       wait_change "$HERE/smoke/poll-ref.ppm" "$each" && return 0
     done
@@ -269,7 +272,7 @@ route "run ${GITHUB_RUN_NUMBER:-local} commit ${GITHUB_SHA:-none}"
       3) swing=up ;;
       *) swing=down ;;
     esac
-    echo "press $swing" >&9
+    tap "$swing"
     route "play $round: button swing $swing"
     sleep 5
     if [ $((round % 2)) -eq 0 ]; then
@@ -283,7 +286,7 @@ route "run ${GITHUB_RUN_NUMBER:-local} commit ${GITHUB_SHA:-none}"
   done
   # Serve and rally: six more A swings a few seconds apart, then a last look at the court.
   for serve in 1 2 3 4 5 6; do
-    echo "press a" >&9
+    tap a
     route "serve $serve: button swing a"
     sleep 3
   done
