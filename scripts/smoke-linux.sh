@@ -4,6 +4,10 @@
 # swings) and photographs every gate. The runtime recreates its pipe itself (unlink +
 # mkfifo), so the writer connects only after the pipe appears.
 #
+# v23 — v22 plus the match: wait 45 s after OK, then swing on the buttons for two minutes
+# and look at the screen (two shots 4 s apart) every fourth round, so the court is proven
+# alive (moving) whichever second the load lands on.
+#
 # v22 — v21 plus a writer that cannot hang: the pipe is opened read-write (a FIFO opened
 # write-only blocks forever when the game has already gone), and the parent waits for the
 # writer for a bounded time before killing it.
@@ -237,29 +241,49 @@ route() { echo "$(date +%s) $*" >> smoke/route.txt; }
   shot "after continue"
   # 6. Back on Select Players: the OK button (the blue OK! on the remote in the right
   #    panel) is at (450,220) -> pointer 0.41 -0.13. Click it and let the match load.
+  # 7. The match. The load runs up to 80 s on Lavapipe and the game queues presses made
+  #    during it, so wait first, then keep swinging on the buttons for two minutes: every
+  #    press is a real gyro + accel swing (runtime-extra/wsr_swing.c) and A serves too.
+  #    Two photographs 4 s apart every fourth round say whether the court is alive.
   echo "pointer 0.41 -0.13" >&9
   route "pointer 0.41 -0.13 (OK)"
   sleep 4
   shot "hover ok"
   echo "press a" >&9
   route "click OK"
-  sleep 30
+  sleep 45
   shot "after ok"
-  for step in $(seq 1 4); do
-    echo "press a" >&9
-    route "press a (step $step)"
-    sleep 6
-    shot "step $step"
-  done
-
-  # 7. Swing on the buttons: A forehand, B backhand, up and down for the pitch swings.
-  for swing in a b up down a b; do
+  moving_seen=0
+  for round in $(seq 1 14); do
+    case $((round % 4)) in
+      1) swing=a ;;
+      2) swing=b ;;
+      3) swing=up ;;
+      *) swing=down ;;
+    esac
     echo "press $swing" >&9
-    route "button swing $swing"
-    sleep 2
-    shot "swing-$swing"
-    sleep 2
+    route "play $round: button swing $swing"
+    sleep 5
+    if [ $((round % 2)) -eq 0 ]; then
+      shot "play $round"
+    fi
+    if [ $((round % 4)) -eq 0 ]; then
+      now=$(screen_now)
+      route "play $round: $now"
+      [ "${now%% *}" = moving ] && moving_seen=1
+    fi
   done
+  # Serve and rally: six more A swings a few seconds apart, then a last look at the court.
+  for serve in 1 2 3 4 5 6; do
+    echo "press a" >&9
+    route "serve $serve: button swing a"
+    sleep 3
+  done
+  shot "play final"
+  now=$(screen_now)
+  route "play final: $now"
+  [ "${now%% *}" = moving ] && moving_seen=1
+  route "gameplay: moving_seen=$moving_seen"
   echo "power" >&9; route "power"
 ) &
 WRITER_PID=$!
