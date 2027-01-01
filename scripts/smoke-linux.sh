@@ -4,6 +4,10 @@
 # swings) and photographs every gate. The runtime recreates its pipe itself (unlink +
 # mkfifo), so the writer connects only after the pipe appears.
 #
+# v26 — wait for Xvfb before starting the game: run 46's game exited at once with "stop: no
+# window system" because it beat the X server up, and every shot after that was "unknown".
+# The writer also stops with a plain line when the control pipe never appears.
+#
 # v25 — v24's adaptive waits, but the Select a Mii → warning → Continue → OK stretch is a
 # cycle of pointer+A pairs instead of one click per screen: the screens there are so slow
 # that a click lands on the screen before (run 45's Continue clicks hit Select a Mii), and
@@ -52,6 +56,10 @@ export DISPLAY=:99
 Xvfb :99 -screen 0 1280x720x24 >/dev/null 2>&1 &
 XVFB_PID=$!
 trap 'kill "${GAME_PID:-}" "$XVFB_PID" "${WRITER_PID:-}" 2>/dev/null || true' EXIT
+# The game exits at once ("stop: no window system") if it is started before Xvfb listens:
+# wait for its socket, then a moment more.
+for i in $(seq 1 50); do [ -e /tmp/.X11-unix/X99 ] && break; sleep 0.2; done
+sleep 1
 
 ICD=$(ls /usr/share/vulkan/icd.d/lvp_icd*.json 2>/dev/null | head -1 || true)
 [ -n "$ICD" ] && export VK_ICD_FILENAMES="$ICD"
@@ -85,7 +93,8 @@ route() { echo "$(date +%s) $*" >> smoke/route.txt; }
 route "run ${GITHUB_RUN_NUMBER:-local} commit ${GITHUB_SHA:-none}"
 
 (
-  for i in $(seq 1 120); do [ -p "$PIPE_PATH" ] && break; sleep 1; done
+  for i in $(seq 1 60); do [ -p "$PIPE_PATH" ] && break; sleep 1; done
+  [ -p "$PIPE_PATH" ] || { route "no control pipe: the game exited at startup"; exit 1; }
   # Read-write, so the open never blocks: a FIFO opened for writing alone waits for a
   # reader, and if the game has already exited that wait is forever.
   exec 9<>"$PIPE_PATH"
