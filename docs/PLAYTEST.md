@@ -16,13 +16,14 @@ takes input (`WII_RECOMP_CONTROL`), photographs each gate and writes the frame t
 3. **The title.** On the title screen ("Press A and B together") it holds A and B together,
    lets go and looks again, with an A tap in between in case the screen asks for that
    instead. Once the screen changes it moves on.
-4. **The sport select screen.** A 4×3 grid of the twelve sports on the beach: the script
-   puts the hand on Table Tennis (`pointer -0.13 -0.30`), photographs the hover, clicks it,
-   and waits the ~25 s the game takes on Lavapipe to load the sport. The next screen asks
-   how many players ("Table Tennis Match — Select Players", hand on 2 players): the script
-   moves the pointer to 1 player (`pointer -0.64 -0.30`), clicks, then presses A ten times
-   with a picture after each, so the Mii pick, the event, the tips and the match itself
-   all land on film.
+4. **Table Tennis, all the way through its menus.** `pointer -0.13 -0.30` lands on the
+   Table Tennis tile (the fingertip map is `(306,244) + (352,190) * pointer` in the 608×456
+   shot); the script clicks it, waits out the slow sport load and the island flight, clicks
+   Match on the sport's menu, confirms the how-to card, picks **1 player** on Select Players
+   (`pointer -0.52 -0.20`), clears the "no Mii characters" note, clicks the first Mii face
+   on Select a Mii (`pointer -0.22 -0.20`), clicks Continue on the "your data will not be
+   saved" warning (`pointer 0.17 0.74`) and OK on Select Players (`pointer 0.41 -0.13`),
+   photographing every step, then swings on the buttons.
 5. **Button swings.** Presses A, B, up and down on the remote — each press becomes a real
    gyro + accel gesture in `runtime-extra/wsr_swing.c` — and photographs after each.
 
