@@ -4,12 +4,13 @@
 # swings) and photographs every gate. The runtime recreates its pipe itself (unlink +
 # mkfifo), so the writer connects only after the pipe appears.
 #
-# v10 — watches the opening: the skydive film runs about four minutes on the software
+# v11 — watches the opening: the skydive film runs about four minutes on the software
 # renderer, so the script photographs the game every few seconds and asks screen-state.py
 # whether the picture is moving, still, or the title screen itself ("Press A and B
 # together", matched against a thumbnail of it). On the title it holds A and B together,
-# photographs what opens, clicks around the sport map and swings on the buttons — each
-# press a real gyro + accel gesture from runtime-extra/wsr_swing.c.
+# photographs the sport select screen, clicks Table Tennis, walks the menus with A and
+# swings on the buttons — each press a real gyro + accel gesture from
+# runtime-extra/wsr_swing.c.
 set -uo pipefail
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -162,20 +163,24 @@ route() { echo "$(date +%s) $*" >> smoke/route.txt; }
   done
   route "watch done: seen_motion=$seen_motion advanced=$advanced tries=$tries"
 
-  # 3. What the title opened: photograph it, point across it, click A at each spot and
-  #    photograph what opens.
+  # 3. The sport select screen (12 sports in a 4x3 grid): photograph it, put the hand on
+  #    Table Tennis (measured: pointer -0.13 -0.30 lands on the middle tile of row 2),
+  #    photograph the hand, click it, then A through whatever opens, photographing each one.
   sleep 6
-  shot "after title"
-  for gy in -0.45 0.00 0.45; do
-    for gx in -0.60 0.00 0.60; do
-      echo "pointer $gx $gy" >&9
-      route "pointer $gx $gy"
-      sleep 2
-      echo "press a" >&9
-      route "click a at $gx $gy"
-      sleep 3
-      shot "map $gx $gy"
-    done
+  shot "sport select"
+  echo "pointer -0.13 -0.30" >&9
+  route "pointer -0.13 -0.30 (Table Tennis tile)"
+  sleep 3
+  shot "hover tennis"
+  echo "press a" >&9
+  route "click Table Tennis"
+  sleep 4
+  shot "after tennis click"
+  for step in 1 2 3 4 5 6 7 8; do
+    echo "press a" >&9
+    route "press a (menu step $step)"
+    sleep 3
+    shot "menu $step"
   done
 
   # 4. Swing on the buttons: A forehand, B backhand, up and down for the pitch swings.
