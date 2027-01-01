@@ -47,19 +47,6 @@ still open is at the end of this file.
 | `scripts/release-linux.sh`, `release-windows.ps1` | CI: publish the builds to the rolling `latest` release |
 | `.github/workflows/` | `build.yml` (build + play test + release), `saves.yml` (save tool, HD loader, launcher syntax), `ollie-watch.yml` (the 15-minute caretaker) |
 
-## Get a build — five steps on your PC
-
-1. Open the **`latest`** release and download **`wii-sports-resort-pc-windows.zip`** (it is an LZMA
-   zip: use **7-Zip** or WinRAR — Windows Explorer cannot open it).
-2. Extract it anywhere outside Program Files. You get a `play\` folder with everything in it.
-3. Double-click **`play\Launch.bat`** and press the big green **Play** button (or just press Enter).
-4. In the game: point the mouse at a sport on the island and click **A** (left mouse button). Inside a
-   sport, **`E`/`Enter` swings right (forehand), `Backspace` swings left (backhand), `W` swings forward,
-   `S` swings back**; hold **`X`** while swinging for a soft one. There is no motion to wave — every
-   swing is a button (`runtime-extra/WSR-CONTROLS.md` has every sport, every event).
-5. Saves: the launcher's **More settings** → **Save for this run** backs up and restores; the game's
-   own save lives in `play\saves`.
-
 The `latest` release also carries the ready-built Linux `tar.zst`. CI builds and play-tests every
 push; the screenshots of the last run are on the **`playtest`** release, and the 2× upscaled texture
 pack on **`hd-pack`**.
@@ -136,9 +123,10 @@ right face button = forehand, bottom face / ZR = backhand, D-pad the same swings
 
 `play/mods/textures` takes Dolphin-named texture packs (`tex1_<W>x<H>_<xxh64>...png|dds`); a texture
 with no file keeps the game's own. `runtime-extra/HD-TEXTURES.md` has the details and how to see the
-names this build draws. CI also builds **`RZTE01-hd.zip`** on the **`hd-pack`** release: 225 of the
-game's own decoded textures upscaled 2× — unzip it into `play\mods\textures` (so that
-`play\mods\textures\RZTE01\` holds the PNGs).
+names this build draws. CI also builds **`RZTE01-hd.zip`** on the **`hd-pack`** release: the
+textures the play test decodes (400+ so far) upscaled 2× — unzip it into `play\mods\textures` (so that
+`play\mods\textures\RZTE01\` holds the PNGs). The same release carries a numbered contact sheet
+(`RZTE01-sheet.png` + `.txt`) of the small textures.
 
 ## Legal
 

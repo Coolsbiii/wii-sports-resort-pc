@@ -2,10 +2,12 @@
 
 Wii Sports Resort's PC port can replace the game's textures with HD images at draw time.
 
-A ready-made pack is built by CI: **`RZTE01-hd.zip` on the `hd-pack` release** holds 225 of this
-game's own decoded textures upscaled 2× with Lanczos, named the Dolphin way. Packs made for Dolphin
-work here too when their files carry the same `tex1_...` names; the Dolphin wiki's Wii Sports Resort
-page is where the community's pack lives.
+A ready-made pack is built by CI: **`RZTE01-hd.zip` on the `hd-pack` release** holds every
+texture the play test decoded (400+ so far) upscaled 2× with Lanczos, named the Dolphin way. The
+same release has `RZTE01-sheet.png` and `RZTE01-sheet.txt`: a numbered contact sheet of the small
+textures (the button icons and on-screen prompts among them) with the name each number stands for.
+Packs made for Dolphin work here too when their files carry the same `tex1_...` names; the Dolphin
+wiki's Wii Sports Resort page is where the community's pack lives.
 
 ## Install a pack
 
