@@ -16,6 +16,7 @@ on:
       - 'scripts/test-saves.sh'
       - 'scripts/screen-state.py'
       - 'scripts/glyph-sheet.py'
+      - 'scripts/make-xbox-pack.py'
       - 'scripts/launcher/Launch.ps1'
       - 'scripts/launcher/launch.sh'
 
@@ -32,7 +33,7 @@ jobs:
       - name: Syntax check the launcher and the tools
         run: |
           bash -n scripts/launcher/launch.sh
-          python3 -m py_compile scripts/saves.py scripts/screen-state.py scripts/glyph-sheet.py scripts/make-hd-pack.py
+          python3 -m py_compile scripts/saves.py scripts/screen-state.py scripts/glyph-sheet.py scripts/make-hd-pack.py scripts/make-xbox-pack.py
           cc -DHD_TEXTURES_TEST runtime-extra/hd_textures.c -o hdtest -lm
           ./hdtest > hdhashes.txt
           cat hdhashes.txt
