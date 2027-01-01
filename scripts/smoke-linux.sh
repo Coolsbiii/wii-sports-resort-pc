@@ -4,6 +4,10 @@
 # swings) and photographs every gate. The runtime recreates its pipe itself (unlink +
 # mkfifo), so the writer connects only after the pipe appears.
 #
+# v22 — v21 plus a writer that cannot hang: the pipe is opened read-write (a FIFO opened
+# write-only blocks forever when the game has already gone), and the parent waits for the
+# writer for a bounded time before killing it.
+#
 # v21 — v20 plus bounded waits: the watch loop stops after a wall-clock cap even if the
 # game stops answering (a hung screen used to cost 15 s a photograph for all 90 tries),
 # and stopping the game never waits on it. GNU timeout forwards SIGTERM and keeps waiting
@@ -66,7 +70,9 @@ route() { echo "$(date +%s) $*" >> smoke/route.txt; }
 
 (
   for i in $(seq 1 120); do [ -p "$PIPE_PATH" ] && break; sleep 1; done
-  exec 9>"$PIPE_PATH"
+  # Read-write, so the open never blocks: a FIFO opened for writing alone waits for a
+  # reader, and if the game has already exited that wait is forever.
+  exec 9<>"$PIPE_PATH"
   route "pipe open"
   n=1
   shot() { printf 'shot %s/smoke/shot-%02d.ppm\n' "$HERE" "$n" >&9; route "shot $n ($1)"; n=$((n + 1)); }
@@ -258,6 +264,11 @@ route() { echo "$(date +%s) $*" >> smoke/route.txt; }
 ) &
 WRITER_PID=$!
 
+# Wait for the writer (the route takes a few minutes after the watch loop) but not for
+# ever: the writer is bounded by its own deadlines, and this is the belt to that.
+WRITER_DEADLINE=$((SECONDS + WATCH_DEADLINE + 600))
+while kill -0 "$WRITER_PID" 2>/dev/null && [ "$SECONDS" -lt "$WRITER_DEADLINE" ]; do sleep 2; done
+kill -9 "$WRITER_PID" 2>/dev/null || true
 wait "$WRITER_PID" 2>/dev/null || true
 # Stop the game: ask, then insist. GNU timeout forwards SIGTERM and waits for its child to
 # exit, so a game that does not answer SIGTERM would hang here forever; give it five
