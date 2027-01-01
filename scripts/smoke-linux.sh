@@ -4,6 +4,13 @@
 # swings) and photographs every gate. The runtime recreates its pipe itself (unlink +
 # mkfifo), so the writer connects only after the pipe appears.
 #
+# v21 — v20 plus bounded waits: the watch loop stops after a wall-clock cap even if the
+# game stops answering (a hung screen used to cost 15 s a photograph for all 90 tries),
+# and stopping the game never waits on it. GNU timeout forwards SIGTERM and keeps waiting
+# for its child, so a game that does not answer SIGTERM hung the whole step in `wait`;
+# the script now SIGKILLs it and anything still called wii-recomp, and the workflow caps
+# the step at 40 minutes so the smoke's pictures are always uploaded.
+#
 # v20 — watches the opening: the skydive film runs about four minutes on the software
 # renderer, so the script photographs the game every few seconds and asks screen-state.py
 # whether the picture is moving, still, or the title screen itself ("Press A and B
@@ -46,6 +53,7 @@ PIPE_PATH="$HERE/smoke/control"
 export WII_RECOMP_CONTROL="$PIPE_PATH"
 
 CAP=${SMOKE_CAP:-1500}
+WATCH_DEADLINE=${SMOKE_WATCH:-900}   # wall-clock cap on the watch loop, seconds
 timeout -k 10 "${CAP}s" bash -c 'cd play && exec ./wii-recomp "games/'"$ID"'.wrd"' > smoke/run.log 2>&1 &
 GAME_PID=$!
 
@@ -107,7 +115,8 @@ route() { echo "$(date +%s) $*" >> smoke/route.txt; }
   advanced=0
   still_taps=0
   tries=0
-  while [ "$tries" -lt 90 ]; do
+  watch_start=$SECONDS
+  while [ "$tries" -lt 90 ] && [ $((SECONDS - watch_start)) -lt "$WATCH_DEADLINE" ]; do
     tries=$((tries + 1))
     now=$(screen_now)
     verdict=${now%% *}
@@ -250,9 +259,14 @@ route() { echo "$(date +%s) $*" >> smoke/route.txt; }
 WRITER_PID=$!
 
 wait "$WRITER_PID" 2>/dev/null || true
-for i in $(seq 1 20); do kill -0 "$GAME_PID" 2>/dev/null || break; sleep 1; done
+# Stop the game: ask, then insist. GNU timeout forwards SIGTERM and waits for its child to
+# exit, so a game that does not answer SIGTERM would hang here forever; give it five
+# seconds, then SIGKILL both the wrapper and any wii-recomp still running.
 kill "$GAME_PID" 2>/dev/null || true
-wait "$GAME_PID" || true
+for i in $(seq 1 5); do kill -0 "$GAME_PID" 2>/dev/null || break; sleep 1; done
+kill -9 "$GAME_PID" 2>/dev/null || true
+pkill -9 -x wii-recomp 2>/dev/null || true
+wait "$GAME_PID" 2>/dev/null || true
 rm -f smoke/poll-a.ppm smoke/poll-b.ppm
 
 # Frame-rate unlock check (WII_RECOMP_FPS_LIMIT=0): a short second run without the

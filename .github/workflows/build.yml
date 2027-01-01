@@ -56,6 +56,7 @@ jobs:
 
       - name: "Smoke test: boot and screenshot"
         continue-on-error: true
+        timeout-minutes: 40
         run: bash scripts/smoke-linux.sh
 
       - name: Upload smoke pictures and log
