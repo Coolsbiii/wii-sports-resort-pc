@@ -1,0 +1,45 @@
+name: Glyph sheet
+
+# A zoomed contact sheet of the smallest textures in the HD pack (the button icons and the
+# Wii Remote prompt drawings) so they can be picked out for the Xbox glyph pack. Reads the
+# RZTE01-hd.zip already published on the `hd-pack` release; no game build needed.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/glyphs.yml'
+      - 'scripts/glyph-sheet.py'
+
+permissions:
+  contents: write
+
+jobs:
+  sheet:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download the HD pack
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p probe
+          gh release download hd-pack --pattern RZTE01-hd.zip --dir probe
+
+      - name: Build the zoomed sheet
+        run: |
+          python3 -m pip install --quiet pillow
+          python3 scripts/glyph-sheet.py probe/RZTE01-hd.zip probe
+          ls -la probe
+
+      - name: Publish it on the hd-pack release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for attempt in 1 2 3 4 5; do
+            if gh release upload hd-pack probe/glyphs-sheet.png probe/glyphs-sheet.txt --clobber; then break; fi
+            sleep 10
+          done
+          true
