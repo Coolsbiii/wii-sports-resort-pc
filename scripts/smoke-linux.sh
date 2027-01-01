@@ -103,7 +103,7 @@ route "run ${GITHUB_RUN_NUMBER:-local} commit ${GITHUB_SHA:-none}"
     SNAP="$HERE/smoke/$1"
     rm -f "$SNAP"
     printf 'shot %s\n' "$SNAP" >&9
-    for i in $(seq 1 40); do [ -s "$SNAP" ] && break; sleep 0.25; done
+    for i in $(seq 1 24); do [ -s "$SNAP" ] && break; sleep 0.25; done
     local last=-1 size
     for i in $(seq 1 20); do
       size=$(stat -c %s "$SNAP" 2>/dev/null || echo 0)
@@ -199,19 +199,21 @@ route "run ${GITHUB_RUN_NUMBER:-local} commit ${GITHUB_SHA:-none}"
 
   # Wait for the screen to change from the reference shot (a menu opened, a dialog came
   # up, the court loaded). Prints the verdict in CHANGED. A pointer move does not count.
+  # The limit is wall-clock seconds (SECONDS), not a count of loops: a snap can take a few
+  # seconds when the game is slow.
   wait_change() {  # wait_change <ref.ppm> <timeout seconds>
-    local ref=$1 limit=$2 waited=0 out
+    local ref=$1 limit=$2 deadline out
+    deadline=$((SECONDS + limit))
     CHANGED=same
-    while [ "$waited" -lt "$limit" ]; do
+    while [ "$SECONDS" -lt "$deadline" ]; do
       snap poll-c.ppm
       out=$(python3 scripts/screen-state.py "$ref" "$HERE/smoke/poll-c.ppm" --compare 2>/dev/null | head -1)
       if [ "${out%% *}" = changed ]; then
         CHANGED=changed
-        route "screen changed after ${waited}s (${out#* })"
+        route "screen changed after $((limit - (deadline - SECONDS)))s (${out#* })"
         return 0
       fi
       sleep 4
-      waited=$((waited + 5))
     done
     route "screen unchanged after ${limit}s"
     return 1
@@ -262,7 +264,7 @@ route "run ${GITHUB_RUN_NUMBER:-local} commit ${GITHUB_SHA:-none}"
   #    and again with a photograph after each round, until the match's own screen is up.
   cycle_coords=("-0.52 -0.20" "-0.22 -0.20" "0.17 0.74" "0.41 -0.13")
   cycle_labels=("1 player or the Mii note" "first Mii face" "Continue on the warning" "OK on Select Players")
-  for round in $(seq 1 12); do
+  for round in $(seq 1 10); do
     for i in 0 1 2 3; do
       printf 'pointer %s\n' "${cycle_coords[$i]}" >&9
       sleep 2
