@@ -82,7 +82,8 @@ Leave the disc path off / pass `-Fetch` to download the USA disc named in `game.
   `WII_RECOMP_FILTER_AMOUNT`, 0.6 by default), `fxaa+sharp` does both, `off` is the game as drawn.
   `WII_RECOMP_MIP_BIAS` (e.g. `-0.5`) biases texture mip levels (negative sharper) on Windows and Linux.
 - **HD textures**: drop a Dolphin-named pack in `play\mods\textures` (`runtime-extra/HD-TEXTURES.md`).
-  The `hd-pack` release also carries `RZTE01-xbox.zip`, the Wii Remote prompts redrawn as Xbox glyphs.
+  The `hd-pack` release also carries `RZTE01-xbox.zip`, the game's (A) button icon redrawn
+  as an Xbox A (the other prompts keep the game's look until their textures are identified).
 
 ## Launcher
 
@@ -129,7 +130,8 @@ right face button = forehand, bottom face / ZR = backhand, D-pad the same swings
 `play/mods/textures` takes Dolphin-named texture packs (`tex1_<W>x<H>_<xxh64>...png|dds`); a texture
 with no file keeps the game's own. `runtime-extra/HD-TEXTURES.md` has the details and how to see the
 names this build draws. CI also builds **`RZTE01-hd.zip`** on the **`hd-pack`** release: the
-textures the play test decodes (400+ so far) upscaled 2× — unzip it into `play\mods\textures` (so that
+textures the play test decodes (400+ so far) upscaled 2× with Lanczos and a light unsharp
+mask — unzip it into `play\mods\textures` (so that
 `play\mods\textures\RZTE01\` holds the PNGs). The same release carries a numbered contact sheet
 (`RZTE01-sheet.png` + `.txt`) of the small textures.
 

@@ -168,9 +168,9 @@ route "run ${GITHUB_RUN_NUMBER:-local} commit ${GITHUB_SHA:-none} sport $SPORT"
     [ -s "$file" ] || return 0
     local out
     out=$(python3 scripts/screen-state.py "$file" --court 2>/dev/null | head -1)
+    route "court check $(basename "$file"): $out"
     if [ "${out%% *}" = court ]; then
       court_seen=1
-      route "court seen: $(basename "$file") (${out})"
     fi
   }
   key() { echo "press $1" >&9; route "press $1"; sleep "${2:-4}"; }

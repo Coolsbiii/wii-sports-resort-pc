@@ -3,7 +3,8 @@
 Wii Sports Resort's PC port can replace the game's textures with HD images at draw time.
 
 A ready-made pack is built by CI: **`RZTE01-hd.zip` on the `hd-pack` release** holds every
-texture the play test decoded (400+ so far) upscaled 2× with Lanczos, named the Dolphin way. The
+texture the play test decoded (400+ so far) upscaled 2× with Lanczos and a light unsharp
+mask, named the Dolphin way. The
 same release has `RZTE01-sheet.png` and `RZTE01-sheet.txt`: a numbered contact sheet of the small
 textures (the button icons and on-screen prompts among them) with the name each number stands for.
 Packs made for Dolphin work here too when their files carry the same `tex1_...` names; the Dolphin
@@ -31,11 +32,13 @@ To keep a pack somewhere else, point `WII_RECOMP_HD_TEXTURES` at its folder inst
 **`RZTE01-xbox.zip` on the `hd-pack` release** swaps the game's Wii Remote button prompts for
 Xbox controller glyphs (A / B / X / Y, bumpers, triggers, d-pad). It is built by
 `scripts/make-xbox-pack.py` from the texture names listed in its `MAPPING` table, which are
-the prompt textures picked out on the `glyphs-sheet*.png` contact sheets. CI rebuilds the
-sheets and the Xbox pack from the merged HD zip on every run, so they always match the pack
-the release carries. It is a normal pack: unzip it into `play\mods\textures` beside the HD
-textures (both folders are read), and any prompt texture not in the pack keeps the game's own
-picture.
+the prompt textures picked out on the `glyphs-sheet*.png` contact sheets. So far `MAPPING`
+holds the game's 42×42 **(A)** button icon — the (B), 1 and 2 prompts are not separate
+letter icons in the textures the play test has decoded (the 36×32 set is the curved cursor
+and arrow pieces, the 44×32 set is UI panels); whatever is not in `MAPPING` keeps the game's
+own picture. CI rebuilds the sheets and the Xbox pack from the merged HD zip on every run,
+so they always match the pack the release carries. It is a normal pack: unzip it into
+`play\mods\textures` beside the HD textures (both folders are read).
 
 ## How a replacement is named
 

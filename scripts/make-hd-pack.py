@@ -3,8 +3,9 @@
 
 The runtime writes each texture it decodes as a PPM when WII_RECOMP_TEXTURE_DUMP names a
 folder (runtime-extra/hd_textures.c). This reads them, upscales each by the given factor
-with Lanczos and writes PNGs named the way the HD loader reads them
-(tex1_<W>x<H>_<hash>.png) into <out>/RZTE01/, then zips that folder for the release.
+with Lanczos, crispens it with a light unsharp mask, and writes PNGs named the way the HD
+loader reads them (tex1_<W>x<H>_<hash>.png) into <out>/RZTE01/, then zips that folder for
+the release.
 
 With --sheet it also writes RZTE01-sheet.png (a numbered grid of the small textures — the
 button icons, fonts and cursor are among them) and RZTE01-sheet.txt (what each number is),
@@ -21,13 +22,14 @@ import zipfile
 from pathlib import Path
 
 try:
-    from PIL import Image, ImageDraw, ImageFont
+    from PIL import Image, ImageDraw, ImageFilter, ImageFont
 except ImportError:  # the CI job installs it before calling
     sys.exit("Pillow is needed: python3 -m pip install pillow")
 
 MAX_SIDE = 2048   # a texture bigger than this already fills a 4x picture: no upscale
 MIN_SIDE = 8      # glyphs and speckles read worse upscaled; they ship at their own size
 SHEET_LIMIT = 128  # biggest texture that goes on the contact sheet
+SHARPEN = (1.2, 60, 2)  # unsharp mask after the upscale (radius px, amount %, threshold)
 
 
 def contact_sheet(src, out):
@@ -97,6 +99,7 @@ def main():
         width, height = image.size
         if min(width, height) >= MIN_SIDE and max(width, height) <= MAX_SIDE:
             image = image.resize((width * scale, height * scale), Image.LANCZOS)
+            image = image.filter(ImageFilter.UnsharpMask(radius=SHARPEN[0], percent=SHARPEN[1], threshold=SHARPEN[2]))
         image.save(pack / (ppm.stem + ".png"))
         made += 1
     archive = out / "RZTE01-hd.zip"
