@@ -4,6 +4,11 @@
 # swings) and photographs every gate. The runtime recreates its pipe itself (unlink +
 # mkfifo), so the writer connects only after the pipe appears.
 #
+# v32 — v31 with the fingertip map re-measured from the drawn hand: fingertip = (304, 286) +
+# (345, 358) * pointer (the y scale is nearly double the first estimate — every earlier y
+# was too small, so buttons were missed from below). Continue 0.23 0.25, Guest A OK 0.31
+# 0.11, Playing Style tiles at 0.31 -0.14 / -0.30 -0.14; the serves park on those tiles.
+#
 # v31 — v30 with the Guest A OK! points moved onto the button (0.30 0.35 — v30's y -0.1..-0.2
 # were above it, which is why run 52 sat on Guest A and hit Change Mii instead), Playing
 # Style points at the tile middles (0.30 -0.13 / -0.30 -0.13), a 3 s A+B hold on the title
@@ -310,16 +315,17 @@ route "run ${GITHUB_RUN_NUMBER:-local} commit ${GITHUB_SHA:-none}"
   shot "select a mii"
   click_hold_until "first Mii" 25 4 "-0.22 -0.20"
   shot "mii warning"
-  click_hold_until "Continue" 20 3 "0.22 0.60" "0.15 0.62" "0.29 0.62" "0.22 0.67" "0.15 0.70" "0.29 0.70" "0.22 0.74"
+  #    The fingertip map, measured again from where the hand is drawn on these screens:
+  #    fingertip = (304, 286) + (345, 358) * pointer — the y scale is nearly twice what the
+  #    first estimate said, which is why earlier points sat too low on the buttons.
+  #      warning dialog Continue (383, 377)  -> 0.23 0.25
+  #      Guest A OK! (412, 327)              -> 0.31 0.11
+  #      Playing Style Right-handed (412, 235) -> 0.31 -0.14, Left-handed -> -0.30 -0.14
+  click_hold_until "Continue" 20 3 "0.23 0.25" "0.17 0.25" "0.29 0.25" "0.23 0.32" "0.23 0.18"
   shot "after continue"
-  #    The "Guest A — Change Mii / OK" screen's OK! button sits at about (412, 327) in the
-  #    shot, which is pointer 0.30 0.35 on the fingertip map — the earlier OK points (y
-  #    -0.1 to -0.2) were above the button, on the Mii picture.
-  click_hold_until "Guest OK" 20 3 "0.30 0.35" "0.30 0.45" "0.24 0.40" "0.38 0.35" "0.30 0.25"
+  click_hold_until "Guest OK" 20 3 "0.31 0.11" "0.24 0.11" "0.38 0.11" "0.31 0.17"
   shot "after ok"
-  #    Playing Style: the Right-handed tile's middle is about (412, 235) -> pointer 0.30 -0.13;
-  #    the Left-handed tile's middle (200, 235) -> pointer -0.30 -0.13. Either starts the match.
-  click_hold_until "Playing style" 25 4 "0.30 -0.13" "-0.30 -0.13" "0.41 -0.13" "-0.52 -0.20"
+  click_hold_until "Playing style" 25 4 "0.31 -0.14" "-0.30 -0.14" "0.31 -0.05" "-0.30 -0.05"
   shot "after style"
   # 7. The match. Keep swinging on the buttons for two minutes: every press is a real
   #    gyro + accel swing (runtime-extra/wsr_swing.c) and A serves too. Two photographs
@@ -350,9 +356,9 @@ route "run ${GITHUB_RUN_NUMBER:-local} commit ${GITHUB_SHA:-none}"
   # swing confirms it), then a last look at the court.
   for serve in 1 2 3 4 5 6; do
     if [ $((serve % 2)) -eq 1 ]; then
-      echo "pointer 0.41 -0.13" >&9
+      echo "pointer 0.31 -0.14" >&9
     else
-      echo "pointer 0.22 0.62" >&9
+      echo "pointer -0.30 -0.14" >&9
     fi
     sleep 1
     tap a
