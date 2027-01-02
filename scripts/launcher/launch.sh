@@ -20,6 +20,7 @@ SOUND=yes
 MOTIONPLUS=yes
 PROFILE=default
 FRAMERATE=60
+FILTER=off
 SAVE_CHOICE=current
 ATTACH=(none none none none)  # players 1 to 4
 
@@ -34,6 +35,9 @@ PROFILE_NAMES=('default (all-round)' 'tennis (snappy, pure yaw)' 'bowl (long for
 FRAMERATES=(60 30 0)
 FRAMERATE_NAMES=('60 (the game own rate)' '30' 'Unlimited (as fast as the PC draws)')
 valid_framerate() { case "$1" in 60|30|0) return 0 ;; esac; return 1; }
+FILTERS=(off fxaa sharp fxaa+sharp)
+FILTER_NAMES=('off (as the Wii drew it)' 'fxaa (smooth jagged edges)' 'sharp (crisper picture)' 'fxaa+sharp (both)')
+valid_filter() { case "$1" in off|fxaa|sharp|fxaa+sharp) return 0 ;; esac; return 1; }
 
 # The labels the menu shows for each picture size: a scale the runtime accepts, from 1
 # (the Wii's own) to 4, or a fraction such as 5/2 (gx_draw.c's WII_RECOMP_SCALE).
@@ -62,6 +66,7 @@ load_config() {
       motionplus) valid_yes_no "$value" && MOTIONPLUS=$value ;;
       profile)    valid_profile "$value" && PROFILE=$value ;;
       framelimit) valid_framerate "$value" && FRAMERATE=$value ;;
+      filter)     valid_filter "$value" && FILTER=$value ;;
       player1)    valid_attachment "$value" && ATTACH[0]=$value ;;
       player2)    valid_attachment "$value" && ATTACH[1]=$value ;;
       player3)    valid_attachment "$value" && ATTACH[2]=$value ;;
@@ -82,6 +87,8 @@ save_config() {
     echo "profile = $PROFILE"
     echo "# framelimit is WII_RECOMP_FPS_LIMIT: 60 (the game's own), 30, or 0 for unlimited."
     echo "framelimit = $FRAMERATE"
+    echo "# filter is WII_RECOMP_FILTER: off, fxaa, sharp or fxaa+sharp."
+    echo "filter = $FILTER"
     for p in 0 1 2 3; do echo "player$((p + 1)) = ${ATTACH[$p]}"; done
   } > "$tmp" && mv "$tmp" "$CONFIG"
 }
@@ -269,6 +276,7 @@ more_menu() {
     echo "  6) MotionPlus         $MOTIONPLUS (every sport in this game needs it)"
     echo "  7) Swing profile      $PROFILE (per-sport button-swing tuning)"
     echo "  8) Frame rate         $FRAMERATE (60 = the game's own, 0 = unlimited)"
+    echo "  9) Picture filter     $FILTER"
     echo "  b) Back"
     printf 'Choose: '
     local answer
@@ -279,8 +287,9 @@ more_menu() {
       6) if [ "$MOTIONPLUS" = yes ]; then MOTIONPLUS=no; else MOTIONPLUS=yes; fi ;;
       7) pick 'Swing profile' "${PROFILE_NAMES[@]}" && PROFILE=${PROFILES[$((REPLY - 1))]} ;;
       8) pick 'Frame rate' "${FRAMERATE_NAMES[@]}" && FRAMERATE=${FRAMERATES[$((REPLY - 1))]} ;;
+      9) pick 'Picture filter' "${FILTER_NAMES[@]}" && FILTER=${FILTERS[$((REPLY - 1))]} ;;
       b|B|'') return 0 ;;
-      *) echo "  b to go back, or a number from 1 to 8." ;;
+      *) echo "  b to go back, or a number from 1 to 9." ;;
     esac
   done
 }
@@ -316,6 +325,8 @@ export WII_RECOMP_SWING_PROFILE="$PROFILE"
 # Frame rate: the runtime's WII_RECOMP_FPS_LIMIT. 60 is the game's own timing; 0 runs the
 # game loop as fast as the PC draws, and the window title shows the fps as it climbs.
 export WII_RECOMP_FPS_LIMIT="$FRAMERATE"
+# Picture filter: the runtime's WII_RECOMP_FILTER (off, fxaa, sharp, fxaa+sharp).
+export WII_RECOMP_FILTER="$FILTER"
 export LD_LIBRARY_PATH="$PLAY/lib:${LD_LIBRARY_PATH:-}"
 
 echo "Starting Wii Sports Resort: $(picture_name "$PICTURE"), fullscreen $FULLSCREEN, sound $SOUND."

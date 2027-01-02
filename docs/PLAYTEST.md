@@ -17,25 +17,34 @@ takes input (`WII_RECOMP_CONTROL`), photographs each gate and writes the frame t
    lets go and looks again, with an A tap in between in case the screen asks for that
    instead. Once the screen changes it moves on.
 4. **Table Tennis, all the way through its menus.** `pointer -0.13 -0.30` lands on the
-   Table Tennis tile (the fingertip map is `(306,244) + (352,190) * pointer` in the 608×456
+   Table Tennis tile (the fingertip map is `(304,286) + (345,358) * pointer` in the 608×456
    shot); the script clicks it, waits out the slow sport load and the island flight, clicks
    Match on the sport's menu, confirms the how-to card, picks **1 player** on Select Players
    (`pointer -0.52 -0.20`), clears the "no Mii characters" note, clicks the first Mii face
    on Select a Mii (`pointer -0.22 -0.20`), clicks Continue on the "your data will not be
-   saved" warning (`pointer 0.17 0.74`) and OK on Select Players (`pointer 0.41 -0.13`),
-   photographing every step, then swings on the buttons.
-5. **The match.** After clicking OK on Select Players it waits 45 s for the court to load
-   (the load runs up to 80 s on lavapipe and the game queues presses made during it), then
-   swings on the buttons for two minutes — A, B, up and down in turn, a real gyro + accel
-   gesture in `runtime-extra/wsr_swing.c` each time — photographing every second round and
-   comparing two shots 4 s apart every fourth one to see whether the court is alive; then six
-   more A swings (the serve) and a last look. `route.txt` carries the verdicts
-   (`play 4: moving pale=… changed=…`).
+   saved" warning (`pointer 0.23 0.25`), OK on the "Guest A" screen (`pointer 0.31 0.11`)
+   and a Playing Style tile (`pointer 0.31 -0.14` or `-0.30 -0.14`), photographing every
+   step. Each click holds A down until the 12×9 thumbnail comparison says the screen changed
+   (`scripts/screen-state.py --compare`, threshold 14), and a shot waits up to 35 s for the
+   runtime to write it — frames on lavapipe have taken 20 s.
+5. **The match.** After the Playing Style click it waits for the court to load, then swings
+   on the buttons for about two minutes — A, B, up and down in turn, a real gyro + accel
+   gesture in `runtime-extra/wsr_swing.c` each time. Every odd round swings on a virtual Pro
+   Controller added through SDL (`pad add pro`, `pad hold 1 a|b|dpad_up|dpad_down`), so the
+   controller path a real pad takes is tested too; `gameplay.txt` reports `pad_seen` and
+   `pad_player` from the run log. Photographs every second round, compares two shots 4 s
+   apart every fourth one, then six more A swings (the serve) and a last look. `route.txt`
+   carries the verdicts (`play 4: moving pale=… changed=…`).
+6. **Unlocked + filtered run.** A short second run sets `WII_RECOMP_FPS_LIMIT=0` and
+   `WII_RECOMP_FILTER=fxaa+sharp` (the launcher's picture filter), photographs one picture
+   through its own control pipe (`shot-filter.png`) and fails the smoke on a
+   `stop: vulkan` in either log or a missing picture.
 
 ## Where the evidence goes
 
-- the `playtest` release: `shot-NN.png`, `route.txt` (one line per command sent and what the
-  screen looked like), `fps.txt`, `run.log`, `textures.txt`, `screens.txt`;
+- the `playtest` release: `shot-NN.png` (and `shot-filter.png`), `route.txt` (one line per
+  command sent and what the screen looked like), `fps.txt`, `run.log`, `textures.txt`,
+  `screens.txt`, `gameplay.txt`, `run-id.txt`;
 - the `smoke-linux` artifact on the run.
 
 `route.txt` is the script's own log of what it sent (`pointer 0.60 -0.45`, `press a`,

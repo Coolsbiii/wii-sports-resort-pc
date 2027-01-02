@@ -96,6 +96,10 @@ jobs:
           mkdir -p hd-old
           gh release download hd-pack --pattern RZTE01-hd.zip --dir hd-old --clobber || true
           python3 scripts/make-hd-pack.py smoke/textures-dump hd-pack 2 --sheet --merge hd-old/RZTE01-hd.zip || true
+          # The zoomed sheets and the Xbox glyph pack are rebuilt from the merged zip after
+          # every run, so they always match the pack the release carries.
+          [ -f hd-pack/RZTE01-hd.zip ] && python3 scripts/glyph-sheet.py hd-pack/RZTE01-hd.zip hd-pack || true
+          python3 scripts/make-xbox-pack.py hd-pack || true
           ls -la hd-pack 2>/dev/null || true
 
       - name: Publish the HD texture pack
@@ -107,7 +111,8 @@ jobs:
           gh release view hd-pack >/dev/null 2>&1 || gh release create hd-pack --title "HD texture pack" \
             --notes "RZTE01 HD textures, upscaled 2x from the pixels the game itself decodes. Unzip into play/mods/textures (or copy the RZTE01 folder there) — runtime-extra/HD-TEXTURES.md. Built in CI from your own disc's data: for your own use."
           gh release upload hd-pack hd-pack/RZTE01-hd.zip --clobber || true
-          for extra in hd-pack/RZTE01-sheet.png hd-pack/RZTE01-sheet.txt; do
+          for extra in hd-pack/RZTE01-sheet.png hd-pack/RZTE01-sheet.txt hd-pack/glyphs-sheet.png hd-pack/glyphs-sheet.txt \
+                       hd-pack/glyphs-sheet-mid.png hd-pack/glyphs-sheet-mid.txt hd-pack/RZTE01-xbox.zip; do
             [ -f "$extra" ] && { gh release upload hd-pack "$extra" --clobber || true; }
           done
 

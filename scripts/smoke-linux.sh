@@ -4,6 +4,12 @@
 # swings) and photographs every gate. The runtime recreates its pipe itself (unlink +
 # mkfifo), so the writer connects only after the pipe appears.
 #
+# v34 — v33 plus the controller and picture-filter checks: a virtual Pro Controller through
+# SDL (`pad add pro`) joins as player 1 and swings half the play loop on its own buttons;
+# the short unlocked run now also turns the picture filter on (WII_RECOMP_FILTER=fxaa+sharp)
+# and photographs the result through its own control pipe, so a crash in the filter pass
+# fails the run; gameplay.txt reports pad_seen and pad_player from the run log.
+#
 # v33 — v32 with the two fixes run 54 pointed at: a shot (snap) now waits up to 35 s for the
 # runtime to write it (a 20 s frame left no file, so every screen compare read "unchanged"
 # and the script clicked on while the game had already moved on — run 54's dialog closed on
@@ -135,6 +141,12 @@ route "run ${GITHUB_RUN_NUMBER:-local} commit ${GITHUB_SHA:-none}"
   # reader, and if the game has already exited that wait is forever.
   exec 9<>"$PIPE_PATH"
   route "pipe open"
+  # A virtual Pro Controller through SDL, as a person's pad would connect: player 1 takes a
+  # pad in controllers.ini, and its buttons feed the same SDL path a real controller does.
+  # The play loop swings on it; the run log says whether SDL read it.
+  echo "pad add pro" >&9
+  route "pad add pro"
+  sleep 3
   n=1
   shot() { printf 'shot %s/smoke/shot-%02d.ppm\n' "$HERE" "$n" >&9; route "shot $n ($1)"; n=$((n + 1)); }
   key() { echo "press $1" >&9; route "press $1"; sleep "${2:-4}"; }
@@ -351,6 +363,7 @@ route "run ${GITHUB_RUN_NUMBER:-local} commit ${GITHUB_SHA:-none}"
   #    4 s apart every fourth round say whether the court is alive (moving).
   sleep 10
   moving_seen=0
+  pad_swings=0
   for round in $(seq 1 14); do
     case $((round % 4)) in
       1) swing=a ;;
@@ -358,8 +371,25 @@ route "run ${GITHUB_RUN_NUMBER:-local} commit ${GITHUB_SHA:-none}"
       3) swing=up ;;
       *) swing=down ;;
     esac
-    tap "$swing"
-    route "play $round: button swing $swing"
+    if [ $((round % 2)) -eq 1 ]; then
+      # Odd rounds swing on the virtual controller (the SDL pad path): its buttons reach
+      # the same button swing a keyboard's do.
+      case "$swing" in
+        a) padbtn=a ;;
+        b) padbtn=b ;;
+        up) padbtn=dpad_up ;;
+        *) padbtn=dpad_down ;;
+      esac
+      echo "pad hold 1 $padbtn" >&9
+      sleep 5
+      echo "pad release 1 $padbtn" >&9
+      sleep 0.5
+      pad_swings=$((pad_swings + 1))
+      route "play $round: pad swing $padbtn"
+    else
+      tap "$swing"
+      route "play $round: button swing $swing"
+    fi
     sleep 5
     if [ $((round % 2)) -eq 0 ]; then
       shot "play $round"
@@ -372,7 +402,7 @@ route "run ${GITHUB_RUN_NUMBER:-local} commit ${GITHUB_SHA:-none}"
   done
   # Serve and rally: six more A swings a few seconds apart, with the pointer parked on OK
   # and on Continue in turn (if the dialog or Select Players is somehow still up, the A
-  # swing confirms it), then a last look at the court.
+  # swing confirms it), every third on the virtual pad, then a last look at the court.
   for serve in 1 2 3 4 5 6; do
     if [ $((serve % 2)) -eq 1 ]; then
       echo "pointer 0.31 -0.14" >&9
@@ -380,16 +410,31 @@ route "run ${GITHUB_RUN_NUMBER:-local} commit ${GITHUB_SHA:-none}"
       echo "pointer -0.30 -0.14" >&9
     fi
     sleep 1
-    tap a
-    route "serve $serve: button swing a"
+    if [ $((serve % 3)) -eq 0 ]; then
+      echo "pad hold 1 a" >&9
+      sleep 5
+      echo "pad release 1 a" >&9
+      sleep 0.5
+      pad_swings=$((pad_swings + 1))
+      route "serve $serve: pad swing a"
+    else
+      tap a
+      route "serve $serve: button swing a"
+    fi
     sleep 3
   done
   shot "play final"
   now=$(screen_now)
   route "play final: $now"
   [ "${now%% *}" = moving ] && moving_seen=1
-  route "gameplay: moving_seen=$moving_seen"
-  echo "moving_seen=$moving_seen" > "$HERE/smoke/gameplay.txt"
+  pad_log=$(grep -ac "virtual controller 1 is a Virtual Pro Controller" "$HERE/smoke/run.log" 2>/dev/null || true)
+  pad_log=${pad_log:-0}
+  pad_player=$(grep -a "is player 1" "$HERE/smoke/run.log" 2>/dev/null | wc -l)
+  pad_seen=$([ "$pad_log" -gt 0 ] && echo yes || echo no)
+  pad_joined=$([ "${pad_player:-0}" -gt 0 ] && echo yes || echo no)
+  route "gameplay: moving_seen=$moving_seen pad_swings=$pad_swings pad_seen=$pad_seen pad_player=$pad_joined"
+  printf 'moving_seen=%s\npad_swings=%s\npad_seen=%s\npad_player=%s\n' \
+    "$moving_seen" "$pad_swings" "$pad_seen" "$pad_joined" > "$HERE/smoke/gameplay.txt"
   echo "power" >&9; route "power"
 ) &
 WRITER_PID=$!
@@ -412,13 +457,30 @@ rm -f smoke/poll-a.ppm smoke/poll-b.ppm
 
 # Frame-rate unlock check (WII_RECOMP_FPS_LIMIT=0): a short second run without the
 # unheld-frame and control-pipe switches the main run uses. It must start the unlock and
-# stay up; the highest fps it reached goes into the report.
+# stay up; the highest fps it reached goes into the report. The picture filter
+# (WII_RECOMP_FILTER=fxaa+sharp, the launcher's fxaa+sharp filter) is on for this run and
+# one photograph is taken through a control pipe of its own, so the filter pass is proven
+# to draw and not to crash.
+FILTER_PIPE="$HERE/smoke/control2"
+rm -f "$FILTER_PIPE" smoke/shot-filter.ppm
 (
   cd play
-  env -u WII_RECOMP_FRAMES_UNHELD -u WII_RECOMP_SHOW_AT_ONCE -u WII_RECOMP_FRAME_LOG -u WII_RECOMP_CONTROL \
-      WII_RECOMP_FPS_LIMIT=0 WII_RECOMP_FPS_LOG=1 \
-      timeout -k 5 45s ./wii-recomp "games/$ID.wrd"
-) > smoke/unlocked.log 2>&1 || true
+  env -u WII_RECOMP_FRAMES_UNHELD -u WII_RECOMP_SHOW_AT_ONCE -u WII_RECOMP_FRAME_LOG \
+      WII_RECOMP_FPS_LIMIT=0 WII_RECOMP_FPS_LOG=1 WII_RECOMP_FILTER=fxaa+sharp WII_RECOMP_CONTROL="$FILTER_PIPE" \
+      timeout -k 5 75s ./wii-recomp "games/$ID.wrd"
+) > smoke/unlocked.log 2>&1 &
+UNLOCKED_PID=$!
+for i in $(seq 1 120); do [ -p "$FILTER_PIPE" ] && break; sleep 0.5; done
+if [ -p "$FILTER_PIPE" ]; then
+  exec 8<>"$FILTER_PIPE"
+  sleep 28
+  printf 'shot %s/smoke/shot-filter.ppm\n' "$HERE" >&8
+  for i in $(seq 1 140); do [ -s smoke/shot-filter.ppm ] && break; sleep 0.25; done
+  sleep 1
+  echo "power" >&8
+  exec 8<&-
+fi
+wait "$UNLOCKED_PID" 2>/dev/null || true
 
 echo "--- run log highlights:"
 grep -aE "drive:|title |running from|vi:|panic|fatal|crash|stop:|motionplus|MotionPlus|controllers|gap:|swing" smoke/run.log | head -40 || true
@@ -439,8 +501,11 @@ done | tee smoke/screens.txt
   awk 'NR==1 { min=$1 } { a[NR]=$1; s+=$1 } END { if (NR) { p95=a[int(NR*0.95)]; if (p95=="") p95=a[NR]; printf "frame time (FRAME_LOG, %d frames): avg %.2f ms, p95 %.2f ms, max %.2f ms\n", NR, s/NR, p95, a[NR] } else print "frame time: no FRAME_LOG lines in the log" }' smoke/frame-times.txt
   printf 'slow frames over 20 ms: %s\n' "$(grep -ac '^slow frame ' smoke/run.log || true)"
   UNLOCKED_MAX=$( (grep -a '^fps ' smoke/unlocked.log || true) | awk '{ v=$2+0; if (v>m) m=v } END { printf "%.1f", m+0 }')
-  printf 'unlocked run (WII_RECOMP_FPS_LIMIT=0, 45 s): max fps %s, %s\n' "$UNLOCKED_MAX" \
+  printf 'unlocked run (WII_RECOMP_FPS_LIMIT=0, up to 75 s): max fps %s, %s\n' "$UNLOCKED_MAX" \
     "$(grep -aq 'vi: frame rate unlocked' smoke/unlocked.log && echo 'unlock started' || echo 'NO unlock line')"
+  printf 'picture filter (WII_RECOMP_FILTER=fxaa+sharp): %s, %s\n' \
+    "$(grep -aq 'picture filter fxaa+sharp' smoke/unlocked.log && echo 'filter pass started' || echo 'NO filter line')" \
+    "$([ -s smoke/shot-filter.ppm ] && echo 'shot written' || echo 'NO shot')"
 } | tee smoke/fps.txt
 if grep -aqE "game panic|game fatal error" smoke/run.log; then
   echo "FAIL: the game reported an error (see smoke/run.log)"
@@ -451,6 +516,11 @@ if grep -aqE "game panic|game fatal error" smoke/unlocked.log; then
   exit 1
 fi
 grep -aq 'vi: frame rate unlocked' smoke/unlocked.log || { echo "FAIL: the frame-rate unlock did not start"; exit 1; }
+if grep -aq 'stop: vulkan' smoke/run.log smoke/unlocked.log; then
+  echo "FAIL: the Vulkan backend stopped (see run.log / unlocked.log)"
+  exit 1
+fi
+[ -s smoke/shot-filter.ppm ] || { echo "FAIL: the filtered run (WII_RECOMP_FILTER=fxaa+sharp) wrote no picture"; exit 1; }
 SHOTS=$(ls smoke/shot-*.png 2>/dev/null | wc -l)
 echo "Screenshots written: $SHOTS"
 [ "$SHOTS" -gt 0 ]

@@ -16,10 +16,15 @@ Mario Sports Mix port runs). Bump only on evidence, and write the reason here.
 | `input.c`: `wsr_swing_apply()` at the end of `input_snapshot()` | **Button swings.** The game reads every hit from the MotionPlus gyro and the remote's accelerometer; a keyboard or a motion-less pad has neither. `runtime-extra/wsr_swing.c` arms a gesture on a button's rising edge: a sin-shaped gyro burst (`GYRO_PEAK` 900°/s over 200 ms) on the axis the sport reads, with the matching accel pulse (1.8 g), a `1` shake and a `2` + direction lean (28°). `WII_RECOMP_SWING=0` turns it off. |
 | `extract_disc.py`: retry without `--validate` when nodtool's hash check fails | The archive.org USA Rev 1 copy (item `wii-sports-resort-usa-en-fr-es-rev-1.-7z`) is a scrubbed WBFS: the SHA-1 of the archive is right and `sys/main.dol` extracts clean, but `files/banner.tpl` fails nodtool's H0 check ("Invalid H0 hash! (block 0)"). The patch extracts it again without the check and prints a warning. If a later load fails, the disc is the suspect — the EUR item `wii-sports-resort-eur-en-fr-de-es-it` holds a raw PAL WBFS. |
 | `vi.c`, `gx_fifo.c`, `gx_draw.c`, `window.c`: `WII_RECOMP_FPS_LIMIT` (60 / 30 / 0 = unlimited) | Ported from the Mario Sports Mix port on the same pinned runtime: `vi.c` holds the screen's fields to that rate, and at `0` gives one field per picture the game finishes (counted in `gx_fifo.c`) so the frame loop runs as fast as the PC draws. The window title shows fps and frame time while the setting is on. The smoke's second run asserts `vi: frame rate unlocked`. |
+| `gx_vulkan_pipeline.c`: full anisotropy on every filtered texture (`WII_RECOMP_ANISO=off` restores the game's own) | The Wii's chip tops out at 4×; a PC does 16×. Every linearly filtered texture (not nearest, not depth) gets the device's maximum. |
+| `gx_vulkan_pipeline.c`: `WII_RECOMP_MIP_BIAS` | `VkSamplerCreateInfo.mipLodBias` from the environment, clamped to ±3 (negative is sharper). Left at 0 on the Mac, where Metal has no sampler bias. |
+| `gx_vulkan.c`, `gx_vulkan_pipeline.c`, `gx_vulkan.h`: `WII_RECOMP_FILTER=off\|fxaa\|sharp\|fxaa+sharp` | A full-screen pass after the frame is drawn, before the window blit: FXAA (blends along the edge where luma jumps), an unsharp mask (`WII_RECOMP_FILTER_AMOUNT`, 0.6), or both, into an image of its own per frame in flight. The launcher's Picture filter row sets it; the smoke's filtered run photographs it and fails on a Vulkan stop. |
 
 **Not carried: the REACH_X patch.** 177 was Mario Sports Mix's number — its menus move the cursor
-1.415 times pointer x. Wii Sports Resort's cursor reach is unmeasured; measure it in GATE 3's
-pointer-only smoke and put the number here with the evidence.
+1.415 times pointer x. Wii Sports Resort's fingertip map, measured from the drawn hand on the
+menus (`fingertip = (304, 286) + (345, 358) · pointer` in the 608×456 shot), spans 690×716 px for
+pointer ±1: a pointer value already reaches past the screen edge before ±1, so the game's own
+1:1 reach is kept and no scaling patch is needed. The smoke's click points come from that map.
 
 ## MotionPlus (Wii Sports Resort is its first game)
 
@@ -112,28 +117,39 @@ for Wii Sports or Wii Sports Resort, so a run has to pick the second one on the 
 - `recomp/tools/autoplay/autoplay.py look|explore|setup` is upstream's own picture-driven driver
   (needs macOS text recognition for `explore`; `look` only photographs).
 
-## The play test's route (`scripts/smoke-linux.sh` v20)
+## The play test's route (`scripts/smoke-linux.sh` v34)
 
 - The opening film runs about four minutes on Lavapipe (the game drops to ~0.4× speed) and
   ignores input while it plays. After it, the game shows the "Wii Sports Resort" logo card
   (it reads `Sports2.dat` and `banner.bin` there) and then the title screen, which only
-  takes **A and B together** ("Press A and B together").
+  takes **A and B together** ("Press A and B together"). The title is held (A+B) until the
+  screen changes (`wait_change`, 12 s), not tapped.
 - So the smoke photographs the game every few seconds and runs `scripts/screen-state.py` on
   two shots 4 s apart: `moving` = the film, `title` = a still screen that matches a 12×9 grey
   thumbnail of the title screen (`TITLE_TOLERANCE` 12; the logo card and notices stay 40+
   away), `still` = anything else stopped. It taps A through the boot notices (one tap on
   every other still pass, capped at 12 — held buttons are queued by the game during loads),
-  then on `title` holds A and B together, photographs, and goes on once the screen changes.
-- **The pointer map**, measured on every screen: the fingertip is
-  `(306,244) + (352,190) × pointer` in the 608×456 shot, and the hand snaps to whatever item
-  it hovers. A pointer change shows only after the screen/pointer change registers, so the
-  script waits 3–4 s after each `pointer` before it clicks. The game takes 25–80 s per load
-  on Lavapipe and queues A presses sent during one.
-- Route after the title: sport select → **Table Tennis** (`pointer -0.13 -0.30`) → wait 80 s
-  → Match (A) → wait 35 s → how-to card OK (A) → Select Players → 1 player
-  (`pointer -0.52 -0.20`) → "no Mii characters" note (A) → wait 30 s → Select a Mii → first
-  Mii face (`pointer -0.22 -0.20`) → "your data will not be saved" → Continue
-  (`pointer 0.17 0.74`) → OK! on Select Players (`pointer 0.41 -0.13`) → wait 30 s → four A
-  steps → six button swings (A, B, up, down, A, B) with a photograph after each.
+  then on `title` holds A and B together until the screen changes, photographs, and goes on.
+- **The pointer map**, measured from the drawn hand: the fingertip is
+  `(304, 286) + (345, 358) · pointer` in the 608×456 shot (the earlier 190 y-scale was about
+  half the real one). The hand snaps to whatever item it hovers. A pointer change shows only
+  after the screen/pointer change registers, so the script waits 2 s after each `pointer`
+  before holding A. Every click holds A down until the 12×9 thumbnail comparison
+  (`screen-state.py --compare`, `CHANGE_TOLERANCE` 14: hover highlights move 8–11, real
+  screen changes 19+) says the screen has changed, and a shot (`snap`) waits up to 35 s for
+  the runtime to write it (frames have taken 20 s on Lavapipe).
+- Route after the title: sport select → **Table Tennis** (`pointer -0.13 -0.30`) → Match
+  (same tile) → how-to card OK → Select Players → 1 player (`pointer -0.52 -0.20`) →
+  "no Mii characters" note → Select a Mii → first Mii face (`pointer -0.22 -0.20`) →
+  "your data will not be saved" → Continue (`pointer 0.23 0.25`) → "Guest A" OK!
+  (`pointer 0.31 0.11`) → Playing Style (`pointer 0.31 -0.14` Right-handed or `-0.30 -0.14`
+  Left-handed) → the match.
+- A virtual Pro Controller is added through SDL at the start (`pad add pro`); every odd play
+  round and every third serve swing is held on its buttons (`pad hold 1 a|b|dpad_up|dpad_down`),
+  so the pad path that reaches the same button swings a real controller does is exercised.
+  `gameplay.txt` reports `pad_seen` / `pad_player` from the run log.
+- The short unlocked run (`WII_RECOMP_FPS_LIMIT=0`) also turns on
+  `WII_RECOMP_FILTER=fxaa+sharp` and photographs one picture through its own control pipe
+  (`shot-filter.ppm`); a `stop: vulkan` in either log or a missing picture fails the smoke.
 - `route.txt` records every command and what the screen looked like; `screens.txt` classifies
-  every saved shot. Both go to the `playtest` release with the PNGs.
+  every saved shot. Both go to the `playtest` release with the PNGs and `gameplay.txt`.

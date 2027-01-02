@@ -11,6 +11,10 @@
    middle. Now the pad's pointer is passed on only when the pad itself moved it.
 3. gx_texture.c calls the HD texture loader (runtime-extra/hd_textures.c) after it decodes
    a texture, so a PNG in mods/textures named for that texture replaces it.
+4. The picture filter (WII_RECOMP_FILTER: fxaa, sharp, fxaa+sharp) and a mip LOD bias
+   (WII_RECOMP_MIP_BIAS), both in the Vulkan backend, plus full anisotropy on filtered
+   textures and the frame-rate limit (WII_RECOMP_FPS_LIMIT), ported from the Mario Sports
+   Mix port on the same runtime.
 
 The REACH_X cursor-reach patch is NOT carried here: 177 was Mario Sports Mix's number
 (its menus move the cursor 1.415 times pointer x). Wii Sports Resort's reach is unmeasured
@@ -289,6 +293,294 @@ ANISO_FIX = ('  // The Wii\'s chip tops out at 4x anisotropy; a PC does 16x. Eve
              '  }')
 
 
+MIP_ANCHOR = ('    .maxLod = sampling->mip_mode == GX_MIP_NONE ? NO_MIPMAP_MAX_LOD : (float)sampling->max_level / LEVEL_STEPS,\n'
+              '  };')
+MIP_FIX = MIP_ANCHOR + r"""
+  // WII_RECOMP_MIP_BIAS: negative keeps more of the bigger mip levels (sharper), positive
+  // smooths. A sampler's bias is left at 0 on the Mac, where Metal has none.
+#ifndef __APPLE__
+  static float mip_bias = -100;
+  if (mip_bias == -100) {
+    const char *asked = getenv("WII_RECOMP_MIP_BIAS");
+    mip_bias = asked && *asked ? (float)atof(asked) : 0.0f;
+    if (mip_bias < -3) mip_bias = -3;
+    if (mip_bias > 3) mip_bias = 3;
+    if (mip_bias != 0) fprintf(stderr, "vulkan: mip LOD bias %.2f (WII_RECOMP_MIP_BIAS)\n", mip_bias);
+  }
+  info.mipLodBias = mip_bias;
+#endif"""
+
+POST_ANCHOR = ('  samplers[slot].key = key;\n'
+               '  samplers[slot].sampler = create_sampler(sampling, nearest_only);\n'
+               '  if (!sampler_count++) first_sampler = samplers[slot].sampler;\n'
+               '  return samplers[slot].sampler;\n'
+               '}')
+POST_FIX = POST_ANCHOR + r"""
+
+// The picture filter (gx_vulkan.c: WII_RECOMP_FILTER): one full-screen triangle drawn
+// over the finished picture through a sampler of its own. Its shaders compile like the
+// game's, but its pipeline is its own: no vertex input, no blend, no depth. The fragment
+// shader does FXAA (blending along the edge where luma jumps) and/or an unsharp mask.
+static const char *const post_vertex_source =
+  "layout(location = 0) out vec2 uv;\n"
+  "void main() {\n"
+  "  vec2 corner = vec2(float((gl_VertexIndex << 1) & 2), float(gl_VertexIndex & 2));\n"
+  "  gl_Position = vec4(corner * 2.0 - 1.0, 0.0, 1.0);\n"
+  "  uv = corner;\n"
+  "}\n";
+static const char *const post_fragment_source =
+  "layout(push_constant) uniform Filter { vec4 texel; vec4 params; } f;\n"
+  "layout(set = 0, binding = 0) uniform sampler2D u_source;\n"
+  "layout(location = 0) in vec2 uv;\n"
+  "layout(location = 0) out vec4 out_color;\n"
+  "float luma(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }\n"
+  "vec3 rgb_at(vec2 p) { return texture(u_source, p).rgb; }\n"
+  "void main() {\n"
+  "  vec2 t = f.texel.xy;\n"
+  "  vec3 c = rgb_at(uv);\n"
+  "  vec3 result = c;\n"
+  "  if (f.params.x > 0.5) {\n"
+  "    float lm = luma(c);\n"
+  "    float l_n = luma(rgb_at(uv + vec2(0.0, -t.y))), l_s = luma(rgb_at(uv + vec2(0.0, t.y)));\n"
+  "    float l_w = luma(rgb_at(uv + vec2(-t.x, 0.0))), l_e = luma(rgb_at(uv + vec2(t.x, 0.0)));\n"
+  "    float l_min = min(lm, min(min(l_n, l_s), min(l_w, l_e)));\n"
+  "    float l_max = max(lm, max(max(l_n, l_s), max(l_w, l_e)));\n"
+  "    float range = l_max - l_min;\n"
+  "    if (range > max(0.03125, l_max * 0.125)) {\n"
+  "      vec2 grad = vec2(l_e - l_w, l_s - l_n);\n"
+  "      float glen = length(grad);\n"
+  "      if (glen > 1e-5) {\n"
+  "        vec2 dir = vec2(-grad.y, grad.x) / glen;\n"
+  "        vec3 acc = c * 2.0;\n"
+  "        float wsum = 2.0, w = 1.0;\n"
+  "        for (int i = 1; i <= 4; i++) {\n"
+  "          vec2 o = dir * (t * (float(i) * 0.5));\n"
+  "          acc += (rgb_at(uv + o) + rgb_at(uv - o)) * w;\n"
+  "          wsum += 2.0 * w;\n"
+  "          w *= 0.75;\n"
+  "        }\n"
+  "        result = mix(c, acc / wsum, clamp(0.85 - range * 0.5, 0.25, 0.8));\n"
+  "      }\n"
+  "    }\n"
+  "  }\n"
+  "  if (f.params.y > 0.5) {\n"
+  "    vec3 blur = (rgb_at(uv + vec2(-t.x, 0.0)) + rgb_at(uv + vec2(t.x, 0.0)) + rgb_at(uv + vec2(0.0, -t.y)) + rgb_at(uv + vec2(0.0, t.y))) * 0.25;\n"
+  "    result = clamp(result + (result - blur) * f.params.y, 0.0, 1.0);\n"
+  "  }\n"
+  "  out_color = vec4(result, 1.0);\n"
+  "}\n";
+
+VkPipeline vk_post_pipeline(VkRenderPass render_pass, VkPipelineLayout layout) {
+  static VkPipeline made;
+  static VkRenderPass made_for_pass;
+  static VkPipelineLayout made_for_layout;
+  if (made && made_for_pass == render_pass && made_for_layout == layout) return made;
+  VkShaderModule vertex = stages[vk_stage_compile(GX_STAGE_VERTEX, post_vertex_source) - 1].module;
+  VkShaderModule fragment = stages[vk_stage_compile(GX_STAGE_FRAGMENT, post_fragment_source) - 1].module;
+  VkPipelineShaderStageCreateInfo stage_info[2] = {
+    {.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, .stage = VK_SHADER_STAGE_VERTEX_BIT, .module = vertex, .pName = "main"},
+    {.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, .stage = VK_SHADER_STAGE_FRAGMENT_BIT, .module = fragment, .pName = "main"},
+  };
+  VkPipelineVertexInputStateCreateInfo input = {.sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO};
+  VkPipelineInputAssemblyStateCreateInfo assembly = {.sType = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO,
+                                                     .topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST};
+  VkPipelineViewportStateCreateInfo viewport = {.sType = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO, .viewportCount = 1, .scissorCount = 1};
+  VkPipelineRasterizationStateCreateInfo raster = {.sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO, .polygonMode = VK_POLYGON_MODE_FILL,
+                                                   .cullMode = VK_CULL_MODE_NONE, .frontFace = VK_FRONT_FACE_COUNTER_CLOCKWISE, .lineWidth = 1};
+  VkPipelineMultisampleStateCreateInfo multisample = {.sType = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO, .rasterizationSamples = VK_SAMPLE_COUNT_1_BIT};
+  VkPipelineDepthStencilStateCreateInfo depth = {.sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO};
+  VkPipelineColorBlendAttachmentState blend = {.colorWriteMask = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT | VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT};
+  VkPipelineColorBlendStateCreateInfo blending = {.sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO, .attachmentCount = 1, .pAttachments = &blend};
+  static const VkDynamicState dynamics[] = {VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR};
+  VkPipelineDynamicStateCreateInfo dynamic = {.sType = VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO, .dynamicStateCount = 2, .pDynamicStates = dynamics};
+  VkGraphicsPipelineCreateInfo info = {
+    .sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO, .stageCount = 2, .pStages = stage_info, .pVertexInputState = &input,
+    .pInputAssemblyState = &assembly, .pViewportState = &viewport, .pRasterizationState = &raster, .pMultisampleState = &multisample,
+    .pDepthStencilState = &depth, .pColorBlendState = &blending, .pDynamicState = &dynamic, .layout = layout, .renderPass = render_pass,
+  };
+  vk_check(vkCreateGraphicsPipelines(vk.device, VK_NULL_HANDLE, 1, &info, 0, &made), "creating the picture filter pipeline");
+  made_for_pass = render_pass;
+  made_for_layout = layout;
+  return made;
+}"""
+
+VKH_DECL_ANCHOR = 'VkSampler vk_sampler_find(const GxSampling *sampling, int depth);'
+VKH_DECL_FIX = VKH_DECL_ANCHOR + '\nVkPipeline vk_post_pipeline(VkRenderPass render_pass, VkPipelineLayout layout);  // gx_vulkan.c: the picture filter.'
+
+FILTER_BLIT_ANCHOR = 'static void blit_to_window(VkCommandBuffer commands, uint32_t image_index, const GxRectangle *from) {'
+FILTER_CODE = r"""// The picture filter (WII_RECOMP_FILTER): fxaa, sharp, fxaa+sharp, or off. A full-screen
+// pass draws the finished picture onto an image of its own through a shader that smooths
+// the stair-steps along edges (FXAA) and/or sharpens (an unsharp mask), and that image is
+// what goes to the window. Off, the picture goes straight to the window as before.
+// WII_RECOMP_FILTER_AMOUNT sets the sharpen strength (0.1 to 2, 0.6 by default).
+enum { FILTER_OFF, FILTER_FXAA, FILTER_SHARP, FILTER_BOTH };
+static int filter_mode = -1;  // Read from the environment once.
+static float filter_sharpen = 0.6f;
+static VkImage filter_images[FRAMES_IN_FLIGHT];
+static VkDeviceMemory filter_memories[FRAMES_IN_FLIGHT];
+static VkImageView filter_views[FRAMES_IN_FLIGHT];
+static VkFramebuffer filter_framebuffers[FRAMES_IN_FLIGHT];
+static VkRenderPass filter_pass;
+static VkDescriptorSetLayout filter_set_layout;
+static VkPipelineLayout filter_layout;
+static VkDescriptorPool filter_pool;
+static VkDescriptorSet filter_sets[FRAMES_IN_FLIGHT];
+static VkPipeline filter_pipeline;
+
+static int filter_wanted(void) {
+  if (filter_mode >= 0) return filter_mode;
+  filter_mode = FILTER_OFF;
+  const char *asked = getenv("WII_RECOMP_FILTER");
+  if (asked && *asked) {
+    if (!strcmp(asked, "fxaa")) filter_mode = FILTER_FXAA;
+    else if (!strcmp(asked, "sharp")) filter_mode = FILTER_SHARP;
+    else if (!strcmp(asked, "fxaa+sharp") || !strcmp(asked, "sharp+fxaa")) filter_mode = FILTER_BOTH;
+    else if (strcmp(asked, "off") && strcmp(asked, "0"))
+      fprintf(stderr, "vulkan: WII_RECOMP_FILTER=%s isn't off, fxaa, sharp or fxaa+sharp, so the picture is not filtered\n", asked);
+  }
+  const char *amount = getenv("WII_RECOMP_FILTER_AMOUNT");
+  if (amount && *amount) {
+    float value = (float)atof(amount);
+    if (value > 0 && value <= 2) filter_sharpen = value;
+  }
+  if (filter_mode)
+    fprintf(stderr, "vulkan: picture filter %s, sharpen %.2f (WII_RECOMP_FILTER)\n",
+            filter_mode == FILTER_FXAA ? "fxaa" : filter_mode == FILTER_SHARP ? "sharp" : "fxaa+sharp", filter_sharpen);
+  return filter_mode;
+}
+
+// Made on the first picture shown: one image, view, framebuffer and set for each frame
+// in flight, so a frame never writes an image the card may still be reading for another.
+static void filter_make(void) {
+  if (filter_images[0]) return;
+  static const VkComponentMapping plain = {VK_COMPONENT_SWIZZLE_IDENTITY, VK_COMPONENT_SWIZZLE_IDENTITY, VK_COMPONENT_SWIZZLE_IDENTITY, VK_COMPONENT_SWIZZLE_IDENTITY};
+  VkAttachmentDescription attachment = {.format = COLOR_FORMAT, .samples = VK_SAMPLE_COUNT_1_BIT, .loadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE,
+                                        .storeOp = VK_ATTACHMENT_STORE_OP_STORE, .stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE,
+                                        .stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE, .initialLayout = VK_IMAGE_LAYOUT_UNDEFINED,
+                                        .finalLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL};
+  VkAttachmentReference color = {0, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL};
+  VkSubpassDescription subpass = {.pipelineBindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS, .colorAttachmentCount = 1, .pColorAttachments = &color};
+  VkRenderPassCreateInfo pass = {.sType = VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO, .attachmentCount = 1, .pAttachments = &attachment,
+                                 .subpassCount = 1, .pSubpasses = &subpass};
+  vk_check(vkCreateRenderPass(vk.device, &pass, 0, &filter_pass), "creating the picture filter render pass");
+  VkDescriptorSetLayoutBinding binding = {0, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, 0};
+  VkDescriptorSetLayoutCreateInfo set_layout = {.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO, .bindingCount = 1, .pBindings = &binding};
+  vk_check(vkCreateDescriptorSetLayout(vk.device, &set_layout, 0, &filter_set_layout), "creating the picture filter set layout");
+  VkPushConstantRange push = {VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, 32};
+  VkPipelineLayoutCreateInfo layout = {.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO, .setLayoutCount = 1, .pSetLayouts = &filter_set_layout,
+                                       .pushConstantRangeCount = 1, .pPushConstantRanges = &push};
+  vk_check(vkCreatePipelineLayout(vk.device, &layout, 0, &filter_layout), "creating the picture filter layout");
+  VkDescriptorPoolSize size = {VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, FRAMES_IN_FLIGHT};
+  VkDescriptorPoolCreateInfo pool = {.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO, .maxSets = FRAMES_IN_FLIGHT, .poolSizeCount = 1, .pPoolSizes = &size};
+  vk_check(vkCreateDescriptorPool(vk.device, &pool, 0, &filter_pool), "creating the picture filter pool");
+  VkSamplerCreateInfo sampler = {.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO, .magFilter = VK_FILTER_LINEAR, .minFilter = VK_FILTER_LINEAR,
+                                 .mipmapMode = VK_SAMPLER_MIPMAP_MODE_NEAREST, .addressModeU = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
+                                 .addressModeV = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, .addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE};
+  VkSampler filter_sampler;
+  vk_check(vkCreateSampler(vk.device, &sampler, 0, &filter_sampler), "creating the picture filter sampler");
+  for (int i = 0; i < FRAMES_IN_FLIGHT; i++) {
+    vk_create_image(COLOR_FORMAT, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT, EFB_PIXEL_WIDTH, EFB_PIXEL_HEIGHT, 1,
+                    &filter_images[i], &filter_memories[i]);
+    filter_views[i] = vk_create_view(filter_images[i], COLOR_FORMAT, VK_IMAGE_ASPECT_COLOR_BIT, 1, plain);
+    VkFramebufferCreateInfo framebuffer = {.sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO, .renderPass = filter_pass,
+                                           .attachmentCount = 1, .pAttachments = &filter_views[i], .width = EFB_PIXEL_WIDTH,
+                                           .height = EFB_PIXEL_HEIGHT, .layers = 1};
+    vk_check(vkCreateFramebuffer(vk.device, &framebuffer, 0, &filter_framebuffers[i]), "creating the picture filter framebuffer");
+    VkDescriptorSetAllocateInfo allocate = {.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO, .descriptorPool = filter_pool,
+                                            .descriptorSetCount = 1, .pSetLayouts = &filter_set_layout};
+    vk_check(vkAllocateDescriptorSets(vk.device, &allocate, &filter_sets[i]), "allocating a picture filter set");
+    VkDescriptorImageInfo source = {filter_sampler, vk.efb_color_view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+    VkWriteDescriptorSet write = {.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstSet = filter_sets[i], .dstBinding = 0, .descriptorCount = 1,
+                                  .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .pImageInfo = &source};
+    vkUpdateDescriptorSets(vk.device, 1, &write, 0, 0);
+  }
+  filter_pipeline = vk_post_pipeline(filter_pass, filter_layout);
+}
+
+typedef struct { float texel[4]; float params[4]; } FilterPush;
+
+// Filters the finished picture (in vk.efb_color, in the attachment layout) into this
+// frame's filter image, which ends ready to be read as a blit's source. 0 when off.
+static int filter_picture(VkCommandBuffer commands, int frame_index) {
+  int mode = filter_wanted();
+  if (!mode) return 0;
+  filter_make();
+  barrier(commands, vk.efb_color, VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+          COLOR_ATTACHMENT_STAGE, VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, VK_ACCESS_SHADER_READ_BIT);
+  VkClearValue clear = {.color = {{0, 0, 0, 1}}};
+  VkRenderPassBeginInfo begin = {.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO, .renderPass = filter_pass,
+                                 .framebuffer = filter_framebuffers[frame_index], .renderArea = {{0, 0}, {EFB_PIXEL_WIDTH, EFB_PIXEL_HEIGHT}},
+                                 .clearValueCount = 1, .pClearValues = &clear};
+  vkCmdBeginRenderPass(commands, &begin, VK_SUBPASS_CONTENTS_INLINE);
+  vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, filter_pipeline);
+  VkViewport full = {0, 0, (float)EFB_PIXEL_WIDTH, (float)EFB_PIXEL_HEIGHT, 0, 1};
+  VkRect2D whole = {{0, 0}, {EFB_PIXEL_WIDTH, EFB_PIXEL_HEIGHT}};
+  vkCmdSetViewport(commands, 0, 1, &full);
+  vkCmdSetScissor(commands, 0, 1, &whole);
+  vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, filter_layout, 0, 1, &filter_sets[frame_index], 0, 0);
+  FilterPush values = {{1.0f / (float)EFB_PIXEL_WIDTH, 1.0f / (float)EFB_PIXEL_HEIGHT, (float)EFB_PIXEL_WIDTH, (float)EFB_PIXEL_HEIGHT},
+                       {(mode == FILTER_FXAA || mode == FILTER_BOTH) ? 1.0f : 0.0f, (mode == FILTER_SHARP || mode == FILTER_BOTH) ? filter_sharpen : 0.0f, 0, 0}};
+  vkCmdPushConstants(commands, filter_layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof values, &values);
+  vkCmdDraw(commands, 3, 1, 0, 0);
+  vkCmdEndRenderPass(commands);
+  barrier(commands, vk.efb_color, VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+          VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, VK_ACCESS_SHADER_READ_BIT, COLOR_ATTACHMENT_STAGE, COLOR_ATTACHMENT_ACCESS);
+  return 1;
+}
+
+"""
+
+BLIT_ANCHOR = r"""static void blit_to_window(VkCommandBuffer commands, uint32_t image_index, const GxRectangle *from) {
+  VkImage image = vk.swap_images[image_index];
+  barrier(commands, image, VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+          VK_PIPELINE_STAGE_TRANSFER_BIT, 0, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_WRITE_BIT);
+  efb_color_to_source(commands);
+  VkImageBlit blit = {.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, .dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}};
+  blit_areas(from, (int)vk.swap_extent.width, (int)vk.swap_extent.height, blit.srcOffsets, blit.dstOffsets);
+  vkCmdBlitImage(commands, vk.efb_color, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &blit, VK_FILTER_LINEAR);
+  efb_color_to_target(commands);
+  barrier(commands, image, VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
+          VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, 0);
+}"""
+BLIT_FIX = r"""static void blit_to_window(VkCommandBuffer commands, uint32_t image_index, const GxRectangle *from, VkImage filtered) {
+  VkImage image = vk.swap_images[image_index];
+  barrier(commands, image, VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+          VK_PIPELINE_STAGE_TRANSFER_BIT, 0, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_WRITE_BIT);
+  if (!filtered) efb_color_to_source(commands);
+  VkImageBlit blit = {.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, .dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}};
+  blit_areas(from, (int)vk.swap_extent.width, (int)vk.swap_extent.height, blit.srcOffsets, blit.dstOffsets);
+  vkCmdBlitImage(commands, filtered ? filtered : vk.efb_color, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &blit, VK_FILTER_LINEAR);
+  if (!filtered) efb_color_to_target(commands);
+  barrier(commands, image, VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
+          VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, 0);
+}"""
+
+SHOWQ_ANCHOR = ('    int slot = vk_window_take_slot();\n'
+                '    if (slot >= 0) {\n'
+                '      efb_color_to_source(frame->draw);\n'
+                '      vk_window_copy_picture(frame->draw, slot, vk.efb_color);\n'
+                '      efb_color_to_target(frame->draw);\n'
+                '      vk_frame_submit(frame, VK_NULL_HANDLE, vk_window_copied(slot));')
+SHOWQ_FIX = ('    int slot = vk_window_take_slot();\n'
+             '    if (slot >= 0) {\n'
+             '      int slot_frame = (int)(frame - vk.frames);\n'
+             '      if (filter_picture(frame->draw, slot_frame)) {\n'
+             '        vk_window_copy_picture(frame->draw, slot, filter_images[slot_frame]);\n'
+             '      } else {\n'
+             '        efb_color_to_source(frame->draw);\n'
+             '        vk_window_copy_picture(frame->draw, slot, vk.efb_color);\n'
+             '        efb_color_to_target(frame->draw);\n'
+             '      }\n'
+             '      vk_frame_submit(frame, VK_NULL_HANDLE, vk_window_copied(slot));')
+
+SWAP_ANCHOR = ('    vk_window_test_stall(frame->draw);\n'
+               '    blit_to_window(frame->draw, image_index, from);')
+SWAP_FIX = ('    vk_window_test_stall(frame->draw);\n'
+            '    int swap_frame = (int)(frame - vk.frames);\n'
+            '    int filtered = filter_picture(frame->draw, swap_frame);\n'
+            '    blit_to_window(frame->draw, image_index, from, filtered ? filter_images[swap_frame] : VK_NULL_HANDLE);')
+
+
 def patch(runtime_dir):
     notes = []
     path = Path(runtime_dir) / "recomp/translate/build_file.py"
@@ -409,6 +701,49 @@ def patch(runtime_dir):
     else:
         vkpipe.write_text(text.replace(ANISO_ANCHOR, ANISO_FIX, 1))
         notes.append("patched gx_vulkan_pipeline.c anisotropy (full 16x on filtered textures)")
+
+    text = vkpipe.read_text()
+    if "WII_RECOMP_MIP_BIAS" in text:
+        notes.append("already patched gx_vulkan_pipeline.c mip LOD bias")
+    elif MIP_ANCHOR not in text:
+        raise SystemExit(f"patch-runtime: gx_vulkan_pipeline.c mip bias anchor missing in {vkpipe} (runtime checkout changed?)")
+    else:
+        vkpipe.write_text(text.replace(MIP_ANCHOR, MIP_FIX, 1))
+        notes.append("patched gx_vulkan_pipeline.c mip LOD bias (WII_RECOMP_MIP_BIAS)")
+
+    text = vkpipe.read_text()
+    if "vk_post_pipeline" in text:
+        notes.append("already patched gx_vulkan_pipeline.c picture filter pipeline")
+    elif POST_ANCHOR not in text:
+        raise SystemExit(f"patch-runtime: gx_vulkan_pipeline.c post pipeline anchor missing in {vkpipe} (runtime checkout changed?)")
+    else:
+        vkpipe.write_text(text.replace(POST_ANCHOR, POST_FIX, 1))
+        notes.append("patched gx_vulkan_pipeline.c picture filter pipeline")
+
+    header = Path(runtime_dir) / "recomp/runtime/gx_vulkan.h"
+    text = header.read_text()
+    if "vk_post_pipeline" in text:
+        notes.append("already declared vk_post_pipeline")
+    elif VKH_DECL_ANCHOR not in text:
+        raise SystemExit(f"patch-runtime: gx_vulkan.h anchor missing in {header} (runtime checkout changed?)")
+    else:
+        header.write_text(text.replace(VKH_DECL_ANCHOR, VKH_DECL_FIX, 1))
+        notes.append("declared vk_post_pipeline in gx_vulkan.h")
+
+    vkmain = Path(runtime_dir) / "recomp/runtime/gx_vulkan.c"
+    text = vkmain.read_text()
+    if "WII_RECOMP_FILTER" in text:
+        notes.append("already patched gx_vulkan.c picture filter")
+    elif (FILTER_BLIT_ANCHOR not in text or BLIT_ANCHOR not in text or SHOWQ_ANCHOR not in text
+          or SWAP_ANCHOR not in text):
+        raise SystemExit(f"patch-runtime: gx_vulkan.c filter anchors missing in {vkmain} (runtime checkout changed?)")
+    else:
+        text = text.replace(FILTER_BLIT_ANCHOR, FILTER_CODE + FILTER_BLIT_ANCHOR, 1)
+        text = text.replace(BLIT_ANCHOR, BLIT_FIX, 1)
+        text = text.replace(SHOWQ_ANCHOR, SHOWQ_FIX, 1)
+        text = text.replace(SWAP_ANCHOR, SWAP_FIX, 1)
+        vkmain.write_text(text)
+        notes.append("patched gx_vulkan.c picture filter (WII_RECOMP_FILTER: fxaa, sharp, fxaa+sharp)")
 
     return "; ".join(notes)
 

@@ -77,7 +77,12 @@ Leave the disc path off / pass `-Fetch` to download the USA disc named in `game.
   internal, scaled to the window in sharp Vulkan) and offers 1×, 2×, 2.5×, 3× and 4× — menus and HUD
   scale with it. Override per run: `WII_RECOMP_SCALE=4/1 play/launch.sh`.
 - **Full screen**: `F11` or `Alt+Enter` (or the launcher's full-screen row).
+- **Picture filter**: the launcher's **More settings → Picture filter** sets the runtime's
+  `WII_RECOMP_FILTER`: `fxaa` smooths jagged edges, `sharp` sharpens (unsharp mask, strength
+  `WII_RECOMP_FILTER_AMOUNT`, 0.6 by default), `fxaa+sharp` does both, `off` is the game as drawn.
+  `WII_RECOMP_MIP_BIAS` (e.g. `-0.5`) biases texture mip levels (negative sharper) on Windows and Linux.
 - **HD textures**: drop a Dolphin-named pack in `play\mods\textures` (`runtime-extra/HD-TEXTURES.md`).
+  The `hd-pack` release also carries `RZTE01-xbox.zip`, the Wii Remote prompts redrawn as Xbox glyphs.
 
 ## Launcher
 

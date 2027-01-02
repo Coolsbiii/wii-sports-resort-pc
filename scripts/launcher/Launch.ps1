@@ -29,6 +29,7 @@ $pictures = @(
 $attachments = @('none', 'nunchuk', 'classic')
 $profiles = @('default', 'tennis', 'bowl', 'golf', 'sword', 'spin')
 $framerates = @('60', '30', '0')
+$filters = @('off', 'fxaa', 'sharp', 'fxaa+sharp')
 
 $settings = @{
   picture = '4'
@@ -37,6 +38,7 @@ $settings = @{
   motionplus = 'yes'
   profile = 'default'
   framelimit = '60'
+  filter = 'off'
   player1 = 'none'
   player2 = 'none'
   player3 = 'none'
@@ -65,6 +67,7 @@ function Read-Config {
       'motionplus' { if ($value -in 'yes', 'no') { $settings.motionplus = $value } }
       'profile'    { if ($profiles -contains $value) { $settings.profile = $value } }
       'framelimit' { if ($framerates -contains $value) { $settings.framelimit = $value } }
+      'filter'     { if ($filters -contains $value) { $settings.filter = $value } }
       'player1'    { if ($attachments -contains $value) { $settings.player1 = $value } }
       'player2'    { if ($attachments -contains $value) { $settings.player2 = $value } }
       'player3'    { if ($attachments -contains $value) { $settings.player3 = $value } }
@@ -83,7 +86,9 @@ function Save-Config {
     "motionplus = $($settings.motionplus)",
     "profile = $($settings.profile)",
     "# framelimit is WII_RECOMP_FPS_LIMIT: 60 (the game's own), 30, or 0 for unlimited.",
-    "framelimit = $($settings.framelimit)"
+    "framelimit = $($settings.framelimit)",
+    "# filter is WII_RECOMP_FILTER: off, fxaa, sharp or fxaa+sharp.",
+    "filter = $($settings.filter)"
   )
   for ($p = 1; $p -le 4; $p++) { $lines += "player$p = $($settings["player$p"])" }
   [IO.File]::WriteAllLines($configPath, $lines)
@@ -151,6 +156,9 @@ function Start-Game {
   # Frame rate: the runtime's WII_RECOMP_FPS_LIMIT. 60 is the game's own timing; 0 runs the
   # game loop as fast as the PC draws and the window title shows the fps as it climbs.
   $env:WII_RECOMP_FPS_LIMIT = $settings.framelimit
+  # Picture filter: the runtime's WII_RECOMP_FILTER (off, fxaa, sharp, fxaa+sharp).
+  if ($settings.filter -ne 'off') { $env:WII_RECOMP_FILTER = $settings.filter }
+  else { Remove-Item Env:\WII_RECOMP_FILTER -ErrorAction SilentlyContinue }
   if ($settings.fullscreen -eq 'yes') { $env:WII_RECOMP_FULLSCREEN = '1' }
   else { Remove-Item Env:\WII_RECOMP_FULLSCREEN -ErrorAction SilentlyContinue }
   if ($settings.sound -eq 'no') { $env:WII_RECOMP_MUTE = '1' }
@@ -299,12 +307,14 @@ function Show-MoreSettings {
   }
   $profileBox = New-Choice $settings.profile $profiles 200
   $frameBox = New-Choice $settings.framelimit $framerates 200
+  $filterBox = New-Choice $settings.filter $filters 200
 
   Add-DlgRow '' $soundBox
   Add-DlgRow '' $motionPlusBox
   for ($p = 1; $p -le 4; $p++) { Add-DlgRow "Player $p remote" $playerBoxes[$p - 1] }
   Add-DlgRow 'Swing profile' $profileBox
   Add-DlgRow 'Frame rate (60, 30, 0 = unlimited)' $frameBox
+  Add-DlgRow 'Picture filter (off, fxaa, sharp, fxaa+sharp)' $filterBox
 
   # Save data: pick what the next Play starts from (the current save, a backup to restore,
   # or a fresh Wii save) and back up on demand. Restoring or starting fresh always backs
@@ -358,6 +368,7 @@ function Show-MoreSettings {
       for ($p = 1; $p -le 4; $p++) { $settings["player$p"] = $script:dlgPlayers[$p - 1].SelectedItem }
       $settings.profile = $script:dlgProfileBox.SelectedItem
       $settings.framelimit = $script:dlgFrameBox.SelectedItem
+      $settings.filter = $script:dlgFilterBox.SelectedItem
       if ($script:saveCombo -and $script:saveCombo.SelectedIndex -ge 0 -and $script:saveCombo.SelectedIndex -lt $script:saveChoices.Count) {
         $script:saveChoice = $script:saveChoices[$script:saveCombo.SelectedIndex]
       }
@@ -374,6 +385,7 @@ function Show-MoreSettings {
   $script:dlgPlayers = $playerBoxes
   $script:dlgProfileBox = $profileBox
   $script:dlgFrameBox = $frameBox
+  $script:dlgFilterBox = $filterBox
   $dlg.AcceptButton = $doneButton
   $dlg.Add_Shown({ $this.AcceptButton.Focus() })
   $dlg.ShowDialog() | Out-Null
