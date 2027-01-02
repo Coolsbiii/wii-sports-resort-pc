@@ -13,6 +13,14 @@
 #   SMOKE_REQUIRE_COURT=1        fail unless a shot matched the Table Tennis court
 #   SMOKE_CAP / SMOKE_WATCH      seconds the game may run / the watch loop may take
 #
+# v36 — v35 plus the Continue-step diagnosis (run 57 again sat on the Mii warning dialog
+# with every A click and button press doing nothing): every pointer attempt photographs
+# the screen at the pointer (at-NN.ppm) before A is held, so the real hand position and
+# any hover highlight can be read off the picture; a timed-out wait_change logs the last
+# compare's distance; the Bowling probe also clicks Standard Game (-0.30 -0.37) and
+# photographs what follows. run 57 confirmed the picture filter works (fxaa+sharp renders
+# at ~57 fps on lavapipe, shot-filter written) and the Bowling tile click (0.45 -0.30).
+#
 # v35 — v34 plus the court proof, the Bowling probe and the route fixes run 56 pointed at:
 # snaps wait 60 s (a frame took 33 s); a missing shot or missing reference is never read
 # as "same" any more (run 56 lost the whole route after one snap timed out, while the
@@ -97,7 +105,7 @@ GAMEPLAY="smoke/${TAG}gameplay.txt"
 STATUS="smoke/${TAG}status.txt"
 
 mkdir -p smoke
-rm -f "smoke/shot-${TAG}"*.ppm "smoke/shot-${TAG}"*.png "$ROUTE" "$LOG" "$UNLOCKED" "$FPS" \
+rm -f "smoke/shot-${TAG}"*.ppm "smoke/shot-${TAG}"*.png "smoke/at-${TAG}"*.ppm "smoke/at-${TAG}"*.png "$ROUTE" "$LOG" "$UNLOCKED" "$FPS" \
       "$SCREENS" "$THUMBS" "$GAMEPLAY" "$STATUS" smoke/control smoke/poll-*.ppm smoke/poll-ref*.ppm "smoke/shot-${TAG}filter.ppm"
 # The first failure line lands here (and on stdout): the playtest release carries it home
 # even when the step's exit code is swallowed by the workflow.
@@ -158,7 +166,19 @@ route "run ${GITHUB_RUN_NUMBER:-local} commit ${GITHUB_SHA:-none} sport $SPORT"
   route "pad add pro"
   sleep 3
   n=1
+  at=1
   shot() { SHOT_FILE=$(printf '%s/smoke/shot-%s%02d.ppm' "$HERE" "$TAG" "$n"); printf 'shot %s/smoke/shot-%s%02d.ppm\n' "$HERE" "$TAG" "$n" >&9; route "shot $n ($1)"; n=$((n + 1)); }
+  # Photographs the screen right after the pointer has been moved (before A is held):
+  # the drawn hand and any hover highlight say where the pointer really is. Waits for
+  # the file so a later snap cannot overwrite the pending shot request.
+  at_shot() {  # at_shot <label>
+    AT_FILE=$(printf '%s/smoke/at-%s%02d.ppm' "$HERE" "$TAG" "$at")
+    at=$((at + 1))
+    rm -f "$AT_FILE"
+    printf 'shot %s\n' "$AT_FILE" >&9
+    for i in $(seq 1 120); do [ -s "$AT_FILE" ] && break; sleep 0.25; done
+    route "at shot $(basename "$AT_FILE"): $1"
+  }
   # Is this picture the Table Tennis court? Waits for the shot to land first (a shot goes
   # through the control pipe and the frame can take up to 20 s), then asks screen-state.py.
   court_seen=0
@@ -220,7 +240,7 @@ route "run ${GITHUB_RUN_NUMBER:-local} commit ${GITHUB_SHA:-none} sport $SPORT"
   # reference is NEVER read as "same": run 56 lost the whole route after one snap failed,
   # because every compare against a missing file said "unchanged" while the clicks worked.
   wait_change() {  # wait_change <ref.ppm> <timeout seconds>
-    local ref=$1 limit=$2 deadline out
+    local ref=$1 limit=$2 deadline out last="no compare yet"
     deadline=$((SECONDS + limit))
     CHANGED=same
     if [ ! -s "$ref" ]; then
@@ -229,17 +249,19 @@ route "run ${GITHUB_RUN_NUMBER:-local} commit ${GITHUB_SHA:-none} sport $SPORT"
     fi
     while [ "$SECONDS" -lt "$deadline" ]; do
       if ! snap poll-c.ppm; then
+        last="shot did not arrive"
         route "wait_change: shot did not arrive within 60 s, still waiting"
         continue
       fi
       out=$(python3 scripts/screen-state.py "$ref" "$HERE/smoke/poll-c.ppm" --compare 2>/dev/null | head -1)
+      last=${out:-compare failed}
       if [ "${out%% *}" = changed ]; then
         CHANGED=changed
         route "screen changed after $((limit - (deadline - SECONDS)))s (${out#* })"
         return 0
       fi
     done
-    route "screen unchanged after ${limit}s"
+    route "screen unchanged after ${limit}s (last: $last)"
     return 1
   }
 
@@ -364,6 +386,7 @@ route "run ${GITHUB_RUN_NUMBER:-local} commit ${GITHUB_SHA:-none} sport $SPORT"
         printf 'pointer %s\n' "$p" >&9
         route "$label: pointer $p + A held (try $attempt)"
         sleep 2
+        at_shot "$label pointer $p try $attempt"
         echo "hold a" >&9
         if wait_change "$HERE/smoke/poll-ref.ppm" "$limit"; then
           echo "release a" >&9
@@ -384,12 +407,18 @@ route "run ${GITHUB_RUN_NUMBER:-local} commit ${GITHUB_SHA:-none} sport $SPORT"
   sleep 55
   shot "sport tiles"
   if [ "$SPORT" = bowling ]; then
-    # Bowling probe: click the Bowling tile (row 2, col 4: pointer 0.45 -0.30) and just
-    # photograph what comes up, every 15 s for a minute, without clicking further.
+    # Bowling probe: click the Bowling tile (row 2, col 4: pointer 0.45 -0.30), photograph
+    # the sport menu, then click Standard Game (its button spans (115..497, 120..185), so
+    # pointer -0.30 -0.37 sits well inside it) and photograph whatever comes next.
     click_hold_until "Bowling" 25 4 "0.45 -0.30"
-    for i in 1 2 3 4; do
+    for i in 1 2 3; do
       sleep 15
       shot "bowl menu $i"
+    done
+    click_hold_until "Standard Game" 40 3 "-0.30 -0.37" "-0.10 -0.37" "-0.40 -0.37"
+    for i in 1 2 3; do
+      sleep 15
+      shot "bowl next $i"
     done
     route "bowling probe done"
     echo "power" >&9; route "power"
@@ -546,17 +575,17 @@ echo "--- run log highlights:"
 grep -aE "drive:|title |running from|vi:|panic|fatal|crash|stop:|motionplus|MotionPlus|controllers|gap:|swing" "$LOG" | head -40 || true
 echo "--- last lines:"
 tail -n 8 "$LOG" || true
-for ppm in smoke/shot-${TAG}*.ppm; do
+for ppm in smoke/shot-${TAG}*.ppm smoke/at-${TAG}*.ppm; do
   [ -f "$ppm" ] && python3 scripts/ppm2png.py "$ppm"
 done
 grep -aE '^(textures: game|textures: replaced)' "$LOG" | sort -u > "smoke/${TAG}textures.txt" || true
 echo "--- what each picture looks like (screen-state.py):"
-for ppm in smoke/shot-${TAG}*.ppm; do
+for ppm in smoke/shot-${TAG}*.ppm smoke/at-${TAG}*.ppm; do
   [ -f "$ppm" ] || continue
   echo "$(basename "$ppm"): $(python3 scripts/screen-state.py "$ppm" 2>/dev/null || echo unknown)"
 done | tee "$SCREENS"
 echo "--- screen thumbnails (12x9 grey, screen-state.py --thumb):"
-for ppm in smoke/shot-${TAG}*.ppm; do
+for ppm in smoke/shot-${TAG}*.ppm smoke/at-${TAG}*.ppm; do
   [ -f "$ppm" ] || continue
   echo "$(basename "$ppm"): $(python3 scripts/screen-state.py "$ppm" --thumb 2>/dev/null || echo unknown)"
 done | tee "$THUMBS"
