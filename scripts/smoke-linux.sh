@@ -4,6 +4,12 @@
 # swings) and photographs every gate. The runtime recreates its pipe itself (unlink +
 # mkfifo), so the writer connects only after the pipe appears.
 #
+# v30 — every step is a screen change confirmed by shots, with A held down until the screen
+# changes (frames up to 20 s were logged; run 51 stalled on "Playing Style" even with 5 s
+# holds, and its "moving" check fired on that screen's animated background). The click
+# sequence is explicit: Table Tennis tile → Match → how-to OK → 1 player → Mii note →
+# first Mii → warning Continue (grid) → Guest A OK (grid) → Playing Style → match.
+#
 # v29 — v28 with every A press held 5 s (run 50's frame log shows frames up to 13 s; a 2 s
 # hold fell between frames, so OK only took after four rounds), and 12 select rounds. Run 50
 # also mapped the rest of the flow: after Continue comes a "Guest A — Change Mii / OK"
@@ -243,74 +249,68 @@ route "run ${GITHUB_RUN_NUMBER:-local} commit ${GITHUB_SHA:-none}"
     return 1
   }
 
-  # Point, click, and wait for the screen to change; try again if it did not. On the
-  # software renderer a screen can take a long time to accept input (Select a Mii took a
-  # full minute) and a click sent during a load can be dropped, so a person would click
-  # again. The reference shot is taken before the pointer moves.
-  click_until() {  # click_until <label> <pointer x> <pointer y> <tries> <wait each>
-    local label=$1 px=$2 py=$3 tries=$4 each=$5 attempt
-    snap "poll-ref.ppm"
+  # 3-6. From the sport tiles to the match, one screen at a time. Each click sets the
+  #    pointer, holds A down, and keeps it down until the screen actually changes (the game
+  #    can go 20 s without a frame on the software renderer, and a press that starts and
+  #    ends between two frames is never seen), then lets go. A point that does not change
+  #    the screen is followed by the next point in the list, up to the tries given.
+  #
+  #    The screens, in order, and the pointers that reach them:
+  #      island flyover → sport tiles: pointer -0.13 -0.30 on the Table Tennis tile
+  #      sport menu → how-to card → Select Players → "no Mii characters" note → Select a
+  #        Mii: -0.13 -0.30 (Match), then -0.52 -0.20 (1 player)
+  #      Select a Mii → warning "your data will not be saved": -0.22 -0.20 on the first Mii
+  #      warning → "Guest A — Change Mii / OK": Continue, tried on a small grid of points
+  #        (the fingertip sits lower than the first pointer map said)
+  #      Guest A → Playing Style (Left-handed / Right-handed): OK on a grid of points
+  #      Playing Style → the match: either tile will do; one of these points lands on one
+  click_hold_until() {  # click_hold_until <label> <timeout s> <tries> <px py> [<px py> ...]
+    local label=$1 limit=$2 tries=$3
+    shift 3
+    local points=("$@") p attempt
+    snap poll-ref.ppm
     for attempt in $(seq 1 "$tries"); do
-      printf 'pointer %s %s\n' "$px" "$py" >&9
-      route "$label: pointer $px $py (try $attempt)"
-      sleep 3
-      tap a
-      route "$label: click (try $attempt)"
-      wait_change "$HERE/smoke/poll-ref.ppm" "$each" && return 0
+      for p in "${points[@]}"; do
+        printf 'pointer %s\n' "$p" >&9
+        route "$label: pointer $p + A held (try $attempt)"
+        sleep 2
+        echo "hold a" >&9
+        if wait_change "$HERE/smoke/poll-ref.ppm" "$limit"; then
+          echo "release a" >&9
+          route "$label: changed at $p"
+          sleep 1
+          return 0
+        fi
+        echo "release a" >&9
+        sleep 1
+      done
     done
+    route "$label: no screen change"
     return 1
   }
 
-  # 3. The sport select screen loads with an island flyover, then the 12 sport tiles. The
-  #    hand rests on Table Tennis at pointer -0.13 -0.30. Let the flyover finish, then
-  #    click Table Tennis; the sport's load runs ~70-80 s before its menu shows.
   sleep 8
   shot "sport select"
   sleep 55
   shot "sport tiles"
-  click_until "Table Tennis" -0.13 -0.30 4 30
+  click_hold_until "Table Tennis" 25 4 "-0.13 -0.30"
   shot "tennis menu"
-  # 4. The "Table Tennis — Match / ?" menu has the hand on Match at the same pointer.
-  #    Click Match, confirm the how-to card and pick 1 player on Select Players
-  #    (pointer -0.52 -0.20).
-  click_until "Match" -0.13 -0.30 3 30
+  click_hold_until "Match" 25 4 "-0.13 -0.30"
   shot "how-to"
-  click_until "how-to OK" -0.52 -0.20 3 20
+  click_hold_until "how-to OK" 20 3 "-0.52 -0.20"
   shot "select players"
-  click_until "1 player" -0.52 -0.20 3 20
+  click_hold_until "1 player" 20 3 "-0.52 -0.20"
   shot "after 1 player"
-  # 5-6. Select a Mii → "data will not be saved" → Continue → OK on Select Players → the
-  #    match load. This stretch is the slowest on the software renderer (one A press took
-  #    about a minute to be noticed) and a single click per screen kept landing on the
-  #    previous screen. So the pointer+A pairs that matter here are played in a cycle —
-  #    1 player / the "no Mii characters" note, the first Mii face at pointer -0.22 -0.20,
-  #    then a point on the warning's Continue button, then a point on Select Players' OK! —
-  #    again and again with a photograph after each round, until the match's own screen is
-  #    up. The Continue button is tried at a small grid of points: the fingertip sits a few
-  #    pixels lower than the first pointer map said, and a point a tenth too low misses it.
-  note_coords=("-0.52 -0.20" "-0.22 -0.20")
-  cont_coords=("0.22 0.60" "0.15 0.62" "0.29 0.62" "0.22 0.67" "0.15 0.70" "0.29 0.70" "0.22 0.74")
-  ok_coords=("0.41 -0.13" "0.35 -0.10" "0.45 -0.10" "0.41 -0.20")
-  for round in $(seq 1 12); do
-    for i in 0 1; do
-      printf 'pointer %s\n' "${note_coords[$i]}" >&9
-      route "select cycle $round: pointer ${note_coords[$i]} then A (1 player / note / Mii)"
-      sleep 3
-      tap a
-    done
-    c=${cont_coords[$(( (round - 1) % ${#cont_coords[@]} ))]}
-    o=${ok_coords[$(( (round - 1) % ${#ok_coords[@]} ))]}
-    printf 'pointer %s\n' "$c" >&9
-    route "select cycle $round: pointer $c then A (Continue)"
-    sleep 3
-    shot "continue hover $round"
-    tap a
-    printf 'pointer %s\n' "$o" >&9
-    route "select cycle $round: pointer $o then A (OK)"
-    sleep 3
-    tap a
-    shot "select cycle $round"
-  done
+  click_hold_until "Mii note" 20 3 "-0.52 -0.20"
+  shot "select a mii"
+  click_hold_until "first Mii" 25 4 "-0.22 -0.20"
+  shot "mii warning"
+  click_hold_until "Continue" 20 3 "0.22 0.60" "0.15 0.62" "0.29 0.62" "0.22 0.67" "0.15 0.70" "0.29 0.70" "0.22 0.74"
+  shot "after continue"
+  click_hold_until "Guest OK" 20 3 "0.41 -0.13" "0.35 -0.10" "0.45 -0.10" "0.41 -0.20"
+  shot "after ok"
+  click_hold_until "Playing style" 25 4 "0.30 -0.05" "0.41 -0.13" "0.35 -0.10" "-0.52 -0.20"
+  shot "after style"
   # 7. The match. Keep swinging on the buttons for two minutes: every press is a real
   #    gyro + accel swing (runtime-extra/wsr_swing.c) and A serves too. Two photographs
   #    4 s apart every fourth round say whether the court is alive (moving).
