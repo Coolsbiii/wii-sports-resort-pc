@@ -40,8 +40,9 @@ TITLE_THUMB = bytes.fromhex(
 TITLE_TOLERANCE = 12.0
 # How far two thumbnails have to be apart for the second shot to be a different screen
 # (a menu opened, a dialog came up, the court loaded). A pointer moving does not move the
-# 12x9 thumbnail; a new screen does.
-CHANGE_TOLERANCE = 8.0
+# 12x9 thumbnail; a new screen does. Hover highlights moved it 8-11 in the play test, so
+# the threshold sits above them (real screen changes measured 19+).
+CHANGE_TOLERANCE = 14.0
 
 
 def read_ppm(data):
