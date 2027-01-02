@@ -4,6 +4,11 @@
 # swings) and photographs every gate. The runtime recreates its pipe itself (unlink +
 # mkfifo), so the writer connects only after the pipe appears.
 #
+# v28 — v27 plus a grid of Continue points (0.22 0.60, 0.15 0.62, 0.29 0.62, 0.22 0.67,
+# 0.15 0.70, 0.29 0.70, 0.22 0.74) cycled round by round, and a few around OK: the fingertip
+# sits lower than the first map said, so 0.17 0.74 landed on the button's bottom edge and
+# the warning dialog never closed in run 49. 14 rounds.
+#
 # v27 — v26 plus longer holds in the select cycle (pointer, 3 s, A held 2 s) and the serve
 # loop parks the pointer on OK and Continue in turn so an A swing there also confirms them.
 #
@@ -270,19 +275,33 @@ route "run ${GITHUB_RUN_NUMBER:-local} commit ${GITHUB_SHA:-none}"
   # 5-6. Select a Mii → "data will not be saved" → Continue → OK on Select Players → the
   #    match load. This stretch is the slowest on the software renderer (one A press took
   #    about a minute to be noticed) and a single click per screen kept landing on the
-  #    previous screen. So the four pointer+A pairs that matter here are played in a cycle
-  #    — 1 player / the "no Mii characters" note, the first Mii face at pointer -0.22 -0.20,
-  #    Continue on the warning at 0.17 0.74 and OK on Select Players at 0.41 -0.13 — again
-  #    and again with a photograph after each round, until the match's own screen is up.
-  cycle_coords=("-0.52 -0.20" "-0.22 -0.20" "0.17 0.74" "0.41 -0.13")
-  cycle_labels=("1 player or the Mii note" "first Mii face" "Continue on the warning" "OK on Select Players")
-  for round in $(seq 1 10); do
-    for i in 0 1 2 3; do
-      printf 'pointer %s\n' "${cycle_coords[$i]}" >&9
-      route "select cycle $round: pointer ${cycle_coords[$i]} then A (${cycle_labels[$i]})"
+  #    previous screen. So the pointer+A pairs that matter here are played in a cycle —
+  #    1 player / the "no Mii characters" note, the first Mii face at pointer -0.22 -0.20,
+  #    then a point on the warning's Continue button, then a point on Select Players' OK! —
+  #    again and again with a photograph after each round, until the match's own screen is
+  #    up. The Continue button is tried at a small grid of points: the fingertip sits a few
+  #    pixels lower than the first pointer map said, and a point a tenth too low misses it.
+  note_coords=("-0.52 -0.20" "-0.22 -0.20")
+  cont_coords=("0.22 0.60" "0.15 0.62" "0.29 0.62" "0.22 0.67" "0.15 0.70" "0.29 0.70" "0.22 0.74")
+  ok_coords=("0.41 -0.13" "0.35 -0.10" "0.45 -0.10" "0.41 -0.20")
+  for round in $(seq 1 14); do
+    for i in 0 1; do
+      printf 'pointer %s\n' "${note_coords[$i]}" >&9
+      route "select cycle $round: pointer ${note_coords[$i]} then A (1 player / note / Mii)"
       sleep 3
       tap a
     done
+    c=${cont_coords[$(( (round - 1) % ${#cont_coords[@]} ))]}
+    o=${ok_coords[$(( (round - 1) % ${#ok_coords[@]} ))]}
+    printf 'pointer %s\n' "$c" >&9
+    route "select cycle $round: pointer $c then A (Continue)"
+    sleep 3
+    shot "continue hover $round"
+    tap a
+    printf 'pointer %s\n' "$o" >&9
+    route "select cycle $round: pointer $o then A (OK)"
+    sleep 3
+    tap a
     shot "select cycle $round"
   done
   # 7. The match. Keep swinging on the buttons for two minutes: every press is a real
@@ -316,7 +335,7 @@ route "run ${GITHUB_RUN_NUMBER:-local} commit ${GITHUB_SHA:-none}"
     if [ $((serve % 2)) -eq 1 ]; then
       echo "pointer 0.41 -0.13" >&9
     else
-      echo "pointer 0.17 0.74" >&9
+      echo "pointer 0.22 0.62" >&9
     fi
     sleep 1
     tap a
