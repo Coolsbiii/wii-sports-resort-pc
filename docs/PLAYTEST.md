@@ -21,31 +21,38 @@ takes input (`WII_RECOMP_CONTROL`), photographs each gate and writes the frame t
    shot); the script clicks it, waits out the slow sport load and the island flight, clicks
    Match on the sport's menu, confirms the how-to card, picks **1 player** on Select Players
    (`pointer -0.52 -0.20`), clears the "no Mii characters" note, clicks the first Mii face
-   on Select a Mii (`pointer -0.22 -0.20`), clicks Continue on the "your data will not be
-   saved" warning (`pointer 0.23 0.25`), OK on the "Guest A" screen (`pointer 0.31 0.11`)
-   and a Playing Style tile (`pointer 0.31 -0.14` or `-0.30 -0.14`), photographing every
-   step. Each click holds A down until the 12×9 thumbnail comparison says the screen changed
-   (`scripts/screen-state.py --compare`, threshold 14), and a shot waits up to 35 s for the
-   runtime to write it — frames on lavapipe have taken 20 s.
+   on Select a Mii (`pointer -0.22 -0.20`), then the Mii warning dialog and the screens
+   after it (`Continue` `0.23 0.25`, `Guest OK` `0.31 0.11`, a Playing Style tile). Every
+   pointer attempt photographs the screen at the pointer (`at-NN.png`) before A is held, so
+   the hand's real position and any hover highlight can be read off the pictures;
+   `wait_change` logs the last compare distance when a wait times out. **Run 57 is the
+   current wall: the Mii warning dialog ("your data will not be saved") stayed up through
+   every click and button press — the route has never got past it to the court.**
 5. **The match.** After the Playing Style click it waits for the court to load, then swings
    on the buttons for about two minutes — A, B, up and down in turn, a real gyro + accel
    gesture in `runtime-extra/wsr_swing.c` each time. Every odd round swings on a virtual Pro
    Controller added through SDL (`pad add pro`, `pad hold 1 a|b|dpad_up|dpad_down`), so the
    controller path a real pad takes is tested too; `gameplay.txt` reports `pad_seen` and
-   `pad_player` from the run log. Photographs every second round, compares two shots 4 s
+   `pad_player` from the run log (both proven in run 57, with `control: virtual controller 1
+   rumbles` through the play loop). Photographs every second round, compares two shots 4 s
    apart every fourth one, then six more A swings (the serve) and a last look. `route.txt`
    carries the verdicts (`play 4: moving pale=… changed=…`).
 6. **Unlocked + filtered run.** A short second run sets `WII_RECOMP_FPS_LIMIT=0` and
    `WII_RECOMP_FILTER=fxaa+sharp` (the launcher's picture filter), photographs one picture
    through its own control pipe (`shot-filter.png`) and fails the smoke on a
-   `stop: vulkan` in either log or a missing picture.
+   `stop: vulkan` in either log or a missing picture. Run 57: the filter built and ran
+   (`picture filter fxaa+sharp, sharpen 0.60`, ~57 fps on lavapipe, `shot-filter.png`
+   written) and the smoke printed `filter pass started, shot written`.
 7. **Court check.** Every play shot is compared to a 12×9 thumbnail of the Table Tennis
    court (`screen-state.py --court`); `gameplay.txt` records `court_seen`. With
-   `SMOKE_REQUIRE_COURT=1` the step fails when no shot matched the court.
+   `SMOKE_REQUIRE_COURT=1` the step fails when no shot matched the court. (The court's
+   thumbnail has not been captured yet — it is in `COURT_THUMB` as zeros until the route
+   gets past the Mii warning dialog.)
 8. **Bowling probe (second step).** `SMOKE_SPORT=bowling SMOKE_TAG=bowl-` runs the same
    boot → title → sport tiles route, clicks the Bowling tile (row 2 col 4, `pointer 0.45
-   -0.30`) and photographs the Bowling menu (`shot-bowl-*.png`) without going on — the
-   probe the full Bowling route is written from. Its files are tagged `bowl-`.
+   -0.30` — proven in run 57, it opens the Bowling menu: **Standard Game** with two locked
+   rows below), photographs the menu, then clicks Standard Game (`pointer -0.30 -0.37`
+   inside its button) and photographs what follows. Its files are tagged `bowl-`.
 
 ## Where the evidence goes
 

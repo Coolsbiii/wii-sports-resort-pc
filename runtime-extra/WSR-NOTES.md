@@ -151,11 +151,29 @@ for Wii Sports or Wii Sports Resort, so a run has to pick the second one on the 
 - The short unlocked run (`WII_RECOMP_FPS_LIMIT=0`) also turns on
   `WII_RECOMP_FILTER=fxaa+sharp` and photographs one picture through its own control pipe
   (`shot-filter.ppm`); a `stop: vulkan` in either log or a missing picture fails the smoke.
+  Run 57 proved the filter: `picture filter fxaa+sharp, sharpen 0.60`, ~57 fps on lavapipe,
+  `shot-filter.png` written. (The v34 first attempt crashed before the v35 fail-safe build
+  path — a build failure now logs `picture filter shader/pipeline failed` and leaves the
+  picture unfiltered instead of stopping the game.)
 - Every play shot is checked against the Table Tennis court's 12×9 thumbnail
   (`screen-state.py --court`): `gameplay.txt` records `court_seen=1`, `thumbs.txt` keeps
   every shot's thumbnail, `status.txt` says `ok` or the FAIL line, and `SMOKE_REQUIRE_COURT=1`
-  fails the smoke when the court was never seen. A second step (`SMOKE_SPORT=bowling
-  SMOKE_TAG=bowl-`) clicks the Bowling tile (`pointer 0.45 -0.30`, row 2 col 4) and
-  photographs the Bowling menu into `shot-bowl-*.png` / `bowl-route.txt`.
+  fails the smoke when the court was never seen. The court's own thumbnail is still zeros in
+  `COURT_THUMB` — the route has not reached the court yet.
+- **The wall: the Mii warning dialog.** Runs 54–57 click the first Mii on "Select a Mii" and
+  the warning ("If you select this Mii, your data will not be saved", Back / Continue) comes
+  up, and then nothing moves it: Continue at `0.23 0.25` (383, 375 in the shot), `0.23 0.20`
+  and `0.23 0.30` (the old map's 0.22 0.60 -> (383, 358) was tried too), Guest OK at
+  `0.31 0.11`, and 200 s of A/B/up/down and pad button holds all left the dialog up
+  (`wait_change` confirmed "same" with fresh shots; the snaps are ~50 ms frames, so the
+  dialog really was static). v36 photographs the screen at the pointer before A is held
+  (`at-NN.png`) and logs every wait's last compare distance (`wait_change: screen unchanged
+  after 45s (last: same dist=...)`) so the hand's real position and any hover highlight show
+  in the next run. Until that is solved the court and the full Bowling route stay out of CI.
+- A second step (`SMOKE_SPORT=bowling SMOKE_TAG=bowl-`) probes Bowling: the tile click
+  (`pointer 0.45 -0.30`, row 2 col 4) is proven (run 57) and opens the Bowling menu —
+  **Standard Game** in the first row with two locked rows below; the probe then clicks
+  Standard Game (`pointer -0.30 -0.37`, inside its (115..497, 120..185) button) and
+  photographs what comes next.
 - `route.txt` records every command and what the screen looked like; `screens.txt` classifies
   every saved shot. Both go to the `playtest` release with the PNGs and `gameplay.txt`.
