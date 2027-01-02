@@ -4,6 +4,9 @@
 # swings) and photographs every gate. The runtime recreates its pipe itself (unlink +
 # mkfifo), so the writer connects only after the pipe appears.
 #
+# v27 — v26 plus longer holds in the select cycle (pointer, 3 s, A held 2 s) and the serve
+# loop parks the pointer on OK and Continue in turn so an A swing there also confirms them.
+#
 # v26 — wait for Xvfb before starting the game: run 46's game exited at once with "stop: no
 # window system" because it beat the X server up, and every shot after that was "unknown".
 # The writer also stops with a plain line when the control pipe never appears.
@@ -276,9 +279,9 @@ route "run ${GITHUB_RUN_NUMBER:-local} commit ${GITHUB_SHA:-none}"
   for round in $(seq 1 10); do
     for i in 0 1 2 3; do
       printf 'pointer %s\n' "${cycle_coords[$i]}" >&9
-      sleep 2
+      route "select cycle $round: pointer ${cycle_coords[$i]} then A (${cycle_labels[$i]})"
+      sleep 3
       tap a
-      route "select cycle $round: pointer ${cycle_coords[$i]} + A (${cycle_labels[$i]})"
     done
     shot "select cycle $round"
   done
@@ -306,8 +309,16 @@ route "run ${GITHUB_RUN_NUMBER:-local} commit ${GITHUB_SHA:-none}"
       [ "${now%% *}" = moving ] && moving_seen=1
     fi
   done
-  # Serve and rally: six more A swings a few seconds apart, then a last look at the court.
+  # Serve and rally: six more A swings a few seconds apart, with the pointer parked on OK
+  # and on Continue in turn (if the dialog or Select Players is somehow still up, the A
+  # swing confirms it), then a last look at the court.
   for serve in 1 2 3 4 5 6; do
+    if [ $((serve % 2)) -eq 1 ]; then
+      echo "pointer 0.41 -0.13" >&9
+    else
+      echo "pointer 0.17 0.74" >&9
+    fi
+    sleep 1
     tap a
     route "serve $serve: button swing a"
     sleep 3
