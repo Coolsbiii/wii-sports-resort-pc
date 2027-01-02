@@ -151,5 +151,11 @@ for Wii Sports or Wii Sports Resort, so a run has to pick the second one on the 
 - The short unlocked run (`WII_RECOMP_FPS_LIMIT=0`) also turns on
   `WII_RECOMP_FILTER=fxaa+sharp` and photographs one picture through its own control pipe
   (`shot-filter.ppm`); a `stop: vulkan` in either log or a missing picture fails the smoke.
+- Every play shot is checked against the Table Tennis court's 12×9 thumbnail
+  (`screen-state.py --court`): `gameplay.txt` records `court_seen=1`, `thumbs.txt` keeps
+  every shot's thumbnail, `status.txt` says `ok` or the FAIL line, and `SMOKE_REQUIRE_COURT=1`
+  fails the smoke when the court was never seen. A second step (`SMOKE_SPORT=bowling
+  SMOKE_TAG=bowl-`) clicks the Bowling tile (`pointer 0.45 -0.30`, row 2 col 4) and
+  photographs the Bowling menu into `shot-bowl-*.png` / `bowl-route.txt`.
 - `route.txt` records every command and what the screen looked like; `screens.txt` classifies
   every saved shot. Both go to the `playtest` release with the PNGs and `gameplay.txt`.

@@ -370,13 +370,45 @@ static const char *const post_fragment_source =
   "  out_color = vec4(result, 1.0);\n"
   "}\n";
 
+// Compiles one of the filter's shaders to a module of its own: a failure is reported and
+// leaves the picture unfiltered, never stops the game.
+static VkShaderModule post_stage_module(int kind, const char *text) {
+  static char source[TEXT_BYTES];
+  size_t bytes = full_text(source, sizeof source, text);
+  shaderc_shader_kind shaderc_kind = kind == GX_STAGE_VERTEX ? shaderc_vertex_shader : shaderc_fragment_shader;
+  shaderc_compilation_result_t result = shaderc_compile_into_spv(compiler, source, bytes, shaderc_kind, "wii-recomp", "main", options);
+  if (shaderc_result_get_compilation_status(result) != shaderc_compilation_status_success) {
+    fprintf(stderr, "vulkan: picture filter shader failed: %s\n", shaderc_result_get_error_message(result));
+    shaderc_result_release(result);
+    return VK_NULL_HANDLE;
+  }
+  const uint32_t *code = (const uint32_t *)shaderc_result_get_bytes(result);
+  uint32_t code_bytes = (uint32_t)shaderc_result_get_length(result);
+  VkShaderModuleCreateInfo info = {.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, .codeSize = code_bytes, .pCode = code};
+  VkShaderModule module = VK_NULL_HANDLE;
+  VkResult made = vkCreateShaderModule(vk.device, &info, 0, &module);
+  shaderc_result_release(result);
+  if (made != VK_SUCCESS) {
+    fprintf(stderr, "vulkan: picture filter shader module failed: %d\n", (int)made);
+    return VK_NULL_HANDLE;
+  }
+  return module;
+}
+
 VkPipeline vk_post_pipeline(VkRenderPass render_pass, VkPipelineLayout layout) {
   static VkPipeline made;
   static VkRenderPass made_for_pass;
   static VkPipelineLayout made_for_layout;
+  static int failed;
   if (made && made_for_pass == render_pass && made_for_layout == layout) return made;
-  VkShaderModule vertex = stages[vk_stage_compile(GX_STAGE_VERTEX, post_vertex_source) - 1].module;
-  VkShaderModule fragment = stages[vk_stage_compile(GX_STAGE_FRAGMENT, post_fragment_source) - 1].module;
+  if (failed) return VK_NULL_HANDLE;
+  VkShaderModule vertex = post_stage_module(GX_STAGE_VERTEX, post_vertex_source);
+  VkShaderModule fragment = vertex ? post_stage_module(GX_STAGE_FRAGMENT, post_fragment_source) : VK_NULL_HANDLE;
+  if (!fragment) {
+    if (vertex) vkDestroyShaderModule(vk.device, vertex, 0);
+    failed = 1;
+    return VK_NULL_HANDLE;
+  }
   VkPipelineShaderStageCreateInfo stage_info[2] = {
     {.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, .stage = VK_SHADER_STAGE_VERTEX_BIT, .module = vertex, .pName = "main"},
     {.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, .stage = VK_SHADER_STAGE_FRAGMENT_BIT, .module = fragment, .pName = "main"},
@@ -398,7 +430,15 @@ VkPipeline vk_post_pipeline(VkRenderPass render_pass, VkPipelineLayout layout) {
     .pInputAssemblyState = &assembly, .pViewportState = &viewport, .pRasterizationState = &raster, .pMultisampleState = &multisample,
     .pDepthStencilState = &depth, .pColorBlendState = &blending, .pDynamicState = &dynamic, .layout = layout, .renderPass = render_pass,
   };
-  vk_check(vkCreateGraphicsPipelines(vk.device, VK_NULL_HANDLE, 1, &info, 0, &made), "creating the picture filter pipeline");
+  VkResult created = vkCreateGraphicsPipelines(vk.device, VK_NULL_HANDLE, 1, &info, 0, &made);
+  vkDestroyShaderModule(vk.device, vertex, 0);
+  vkDestroyShaderModule(vk.device, fragment, 0);
+  if (created != VK_SUCCESS) {
+    fprintf(stderr, "vulkan: picture filter pipeline failed: %d\n", (int)created);
+    made = VK_NULL_HANDLE;
+    failed = 1;
+    return VK_NULL_HANDLE;
+  }
   made_for_pass = render_pass;
   made_for_layout = layout;
   return made;
@@ -451,8 +491,9 @@ static int filter_wanted(void) {
 
 // Made on the first picture shown: one image, view, framebuffer and set for each frame
 // in flight, so a frame never writes an image the card may still be reading for another.
-static void filter_make(void) {
-  if (filter_images[0]) return;
+// Returns 0 when the filter cannot be built; the picture then goes unfiltered.
+static int filter_make(void) {
+  if (filter_images[0]) return filter_pipeline != VK_NULL_HANDLE;
   static const VkComponentMapping plain = {VK_COMPONENT_SWIZZLE_IDENTITY, VK_COMPONENT_SWIZZLE_IDENTITY, VK_COMPONENT_SWIZZLE_IDENTITY, VK_COMPONENT_SWIZZLE_IDENTITY};
   VkAttachmentDescription attachment = {.format = COLOR_FORMAT, .samples = VK_SAMPLE_COUNT_1_BIT, .loadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE,
                                         .storeOp = VK_ATTACHMENT_STORE_OP_STORE, .stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE,
@@ -495,6 +536,11 @@ static void filter_make(void) {
     vkUpdateDescriptorSets(vk.device, 1, &write, 0, 0);
   }
   filter_pipeline = vk_post_pipeline(filter_pass, filter_layout);
+  if (!filter_pipeline) {
+    fprintf(stderr, "vulkan: picture filter failed to build, so the picture goes unfiltered\n");
+    return 0;
+  }
+  return 1;
 }
 
 typedef struct { float texel[4]; float params[4]; } FilterPush;
@@ -504,7 +550,10 @@ typedef struct { float texel[4]; float params[4]; } FilterPush;
 static int filter_picture(VkCommandBuffer commands, int frame_index) {
   int mode = filter_wanted();
   if (!mode) return 0;
-  filter_make();
+  if (!filter_make()) {
+    filter_mode = FILTER_OFF;
+    return 0;
+  }
   barrier(commands, vk.efb_color, VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
           COLOR_ATTACHMENT_STAGE, VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, VK_ACCESS_SHADER_READ_BIT);
   VkClearValue clear = {.color = {{0, 0, 0, 1}}};

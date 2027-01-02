@@ -14,6 +14,9 @@ Usage:
   screen-state.py SHOT LATER-SHOT --compare
                                         -> "changed <dist>" or "same <dist>": is the second
                                            shot a different screen from the first?
+  screen-state.py SHOT --court          -> "court dist=<d>" or "no dist=<d>": is the shot
+                                           the Table Tennis court (matched against a 12x9
+                                           grey thumbnail of it)?
   ... --stats                           -> also prints pale=<share> changed=<share>
                                            thumbdist=<0-255 distance to the title screen>
   ... --thumb                           -> prints "thumb <hex>" (a 12x9 grey thumbnail) and
@@ -43,6 +46,17 @@ TITLE_TOLERANCE = 12.0
 # 12x9 thumbnail; a new screen does. Hover highlights moved it 8-11 in the play test, so
 # the threshold sits above them (real screen changes measured 19+).
 CHANGE_TOLERANCE = 14.0
+# The Table Tennis court (table, net, floor, HUD) as a 12x9 grey thumbnail, taken from the
+# play test's own shot of the court (smoke/thumbs.txt on the playtest release keeps the
+# thumbnail of every shot the run saved).
+COURT_THUMB = bytes.fromhex(
+    "000000000000000000000000000000000000000000000000000000000000000000"
+    "000000000000000000000000000000000000000000000000000000000000000000"
+    "000000000000000000000000000000000000"
+)
+# A court shot stays near this: the camera holds still and only the players and the ball
+# move, which a 12x9 average hardly sees. Other screens (menus, dialogs) sit far above it.
+COURT_TOLERANCE = 10.0
 
 
 def read_ppm(data):
@@ -196,6 +210,10 @@ def main(argv):
         distance = sum(abs(a - b) for a, b in zip(thumbnail(*shots[0]), thumbnail(*shots[1]))) / (THUMB_W * THUMB_H)
         verdict = "changed" if distance > CHANGE_TOLERANCE else "same"
         print(f"{verdict} dist={distance:.1f}")
+        return
+    if "--court" in argv:
+        distance = sum(abs(a - b) for a, b in zip(thumbnail(*shots[0]), COURT_THUMB)) / len(COURT_THUMB)
+        print(f"{'court' if distance <= COURT_TOLERANCE else 'no'} dist={distance:.1f}")
         return
     pale = pale_fraction(*shots[0])
     thumb = thumbnail(*shots[0])

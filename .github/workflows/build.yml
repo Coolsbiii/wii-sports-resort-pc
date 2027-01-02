@@ -65,6 +65,8 @@ jobs:
       - name: "Smoke test: boot and screenshot"
         continue-on-error: true
         timeout-minutes: 50
+        env:
+          SMOKE_REQUIRE_COURT: '0'
         run: timeout -k 15 2900s bash scripts/smoke-linux.sh || true
 
       - name: Upload smoke pictures and log
@@ -74,14 +76,21 @@ jobs:
           name: smoke-linux
           path: |
             smoke/shot-*.png
-            smoke/fps.txt
-            smoke/route.txt
+            smoke/*.txt
             smoke/run.log
             smoke/unlocked.log
-            smoke/textures.txt
-            smoke/screens.txt
-            smoke/gameplay.txt
+            smoke/bowl-run.log
+            smoke/bowl-unlocked.log
           if-no-files-found: ignore
+
+      - name: "Smoke test: Bowling probe"
+        continue-on-error: true
+        timeout-minutes: 25
+        env:
+          SMOKE_SPORT: bowling
+          SMOKE_TAG: bowl-
+          SMOKE_CAP: '1500'
+        run: timeout -k 15 1400s bash scripts/smoke-linux.sh || true
 
       - name: Build the HD texture pack
         continue-on-error: true
@@ -127,7 +136,7 @@ jobs:
           [ -d smoke ] || exit 0
           gh release view playtest >/dev/null 2>&1 || gh release create playtest --title "Play test" \
             --notes "Screenshots and the frame-rate report from the headless play test (Xvfb + lavapipe): what the native port draws, step by step. These pictures show the game's content: yours to look at, not to share."
-          files=$(find smoke -maxdepth 1 -type f \( -name 'shot-*.png' -o -name 'fps.txt' -o -name 'route.txt' -o -name 'run.log' -o -name 'screens.txt' -o -name 'textures.txt' -o -name 'gameplay.txt' \) -printf '%p\n' 2>/dev/null || true)
+          files=$(find smoke -maxdepth 1 -type f \( -name '*.png' -o -name '*.txt' -o -name '*.log' \) -printf '%p\n' 2>/dev/null || true)
           printf 'run %s commit %s\n' "${GITHUB_RUN_NUMBER:-?}" "${GITHUB_SHA:-?}" > smoke/run-id.txt
           files="$files smoke/run-id.txt"
           [ -n "$files" ] || exit 0

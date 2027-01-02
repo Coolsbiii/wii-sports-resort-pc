@@ -39,12 +39,21 @@ takes input (`WII_RECOMP_CONTROL`), photographs each gate and writes the frame t
    `WII_RECOMP_FILTER=fxaa+sharp` (the launcher's picture filter), photographs one picture
    through its own control pipe (`shot-filter.png`) and fails the smoke on a
    `stop: vulkan` in either log or a missing picture.
+7. **Court check.** Every play shot is compared to a 12×9 thumbnail of the Table Tennis
+   court (`screen-state.py --court`); `gameplay.txt` records `court_seen`. With
+   `SMOKE_REQUIRE_COURT=1` the step fails when no shot matched the court.
+8. **Bowling probe (second step).** `SMOKE_SPORT=bowling SMOKE_TAG=bowl-` runs the same
+   boot → title → sport tiles route, clicks the Bowling tile (row 2 col 4, `pointer 0.45
+   -0.30`) and photographs the Bowling menu (`shot-bowl-*.png`) without going on — the
+   probe the full Bowling route is written from. Its files are tagged `bowl-`.
 
 ## Where the evidence goes
 
-- the `playtest` release: `shot-NN.png` (and `shot-filter.png`), `route.txt` (one line per
-  command sent and what the screen looked like), `fps.txt`, `run.log`, `textures.txt`,
-  `screens.txt`, `gameplay.txt`, `run-id.txt`;
+- the `playtest` release: `shot-NN.png` (and `shot-filter.png`, `shot-bowl-NN.png`),
+  `route.txt`, `bowl-route.txt`, `fps.txt`, `run.log`, `bowl-run.log`, `textures.txt`,
+  `screens.txt`, `thumbs.txt` (the 12×9 grey thumbnail of every shot, for building new
+  references), `gameplay.txt`, `status.txt` (`ok` or the FAIL line that stopped the script),
+  `run-id.txt`;
 - the `smoke-linux` artifact on the run.
 
 `route.txt` is the script's own log of what it sent (`pointer 0.60 -0.45`, `press a`,

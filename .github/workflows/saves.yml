@@ -19,6 +19,8 @@ on:
       - 'scripts/make-xbox-pack.py'
       - 'scripts/launcher/Launch.ps1'
       - 'scripts/launcher/launch.sh'
+      - 'scripts/smoke-linux.sh'
+      - 'scripts/patch-runtime.py'
 
 permissions:
   contents: write
@@ -33,7 +35,8 @@ jobs:
       - name: Syntax check the launcher and the tools
         run: |
           bash -n scripts/launcher/launch.sh
-          python3 -m py_compile scripts/saves.py scripts/screen-state.py scripts/glyph-sheet.py scripts/make-hd-pack.py scripts/make-xbox-pack.py
+          bash -n scripts/smoke-linux.sh
+          python3 -m py_compile scripts/saves.py scripts/screen-state.py scripts/glyph-sheet.py scripts/make-hd-pack.py scripts/make-xbox-pack.py scripts/patch-runtime.py
           cc -DHD_TEXTURES_TEST runtime-extra/hd_textures.c -o hdtest -lm
           ./hdtest > hdhashes.txt
           cat hdhashes.txt

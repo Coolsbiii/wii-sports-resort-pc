@@ -21,6 +21,7 @@ swings off.
 | `F` / `V` (ZL / ZR) | left / right trigger | lean the remote left / right — hold it longer to lean further |
 | `2` held + `←` / `→` | ZL + stick / D-pad | the same lean, on the chord |
 | Mouse | right stick | the pointer: menus, the sport map, archery aim |
+| Right stick click (pad) | — | re-centre the pointer (`recenter = right_stick` in `controllers.ini`) |
 | `Q` | R shoulder | the runtime's own shake |
 | `Space` | — | Balance Board step |
 | `F2` / `F3` | — | next attachment / MotionPlus |
