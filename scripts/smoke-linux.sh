@@ -4,6 +4,12 @@
 # swings) and photographs every gate. The runtime recreates its pipe itself (unlink +
 # mkfifo), so the writer connects only after the pipe appears.
 #
+# v29 — v28 with every A press held 5 s (run 50's frame log shows frames up to 13 s; a 2 s
+# hold fell between frames, so OK only took after four rounds), and 12 select rounds. Run 50
+# also mapped the rest of the flow: after Continue comes a "Guest A — Change Mii / OK"
+# screen, then "Playing Style — Left-handed / Right-handed" (any click there is fine — the
+# cycle's first pointer, -0.52 -0.20, lands on Left-handed), then the match loads.
+#
 # v28 — v27 plus a grid of Continue points (0.22 0.60, 0.15 0.62, 0.29 0.62, 0.22 0.67,
 # 0.15 0.70, 0.29 0.70, 0.22 0.74) cycled round by round, and a few around OK: the fingertip
 # sits lower than the first map said, so 0.17 0.74 landed on the button's bottom edge and
@@ -110,10 +116,11 @@ route "run ${GITHUB_RUN_NUMBER:-local} commit ${GITHUB_SHA:-none}"
   n=1
   shot() { printf 'shot %s/smoke/shot-%02d.ppm\n' "$HERE" "$n" >&9; route "shot $n ($1)"; n=$((n + 1)); }
   key() { echo "press $1" >&9; route "press $1"; sleep "${2:-4}"; }
-  # A press held long enough for the game to see it: on the software renderer the game can be
-  # down to a frame every second or two (Mii screens), and a tap shorter than a frame is
-  # missed. Two seconds down, then up, then a moment before anything else.
-  tap() { echo "hold $1" >&9; sleep 2; echo "release $1" >&9; sleep 0.5; route "tap $1"; }
+  # A press held long enough for the game to see it: on the software renderer a frame can
+  # take seconds (the frame log has shown 13 s frames), and a tap that falls between two
+  # frames is missed — that is why run 50's OK button took four rounds of clicks. Five
+  # seconds down, then up, then a moment before anything else.
+  tap() { echo "hold $1" >&9; sleep 5; echo "release $1" >&9; sleep 0.5; route "tap $1"; }
 
   # A photograph into a fixed file, waiting until the runtime has written all of it.
   snap() {  # snap <name>: leaves the path in SNAP
@@ -284,7 +291,7 @@ route "run ${GITHUB_RUN_NUMBER:-local} commit ${GITHUB_SHA:-none}"
   note_coords=("-0.52 -0.20" "-0.22 -0.20")
   cont_coords=("0.22 0.60" "0.15 0.62" "0.29 0.62" "0.22 0.67" "0.15 0.70" "0.29 0.70" "0.22 0.74")
   ok_coords=("0.41 -0.13" "0.35 -0.10" "0.45 -0.10" "0.41 -0.20")
-  for round in $(seq 1 14); do
+  for round in $(seq 1 12); do
     for i in 0 1; do
       printf 'pointer %s\n' "${note_coords[$i]}" >&9
       route "select cycle $round: pointer ${note_coords[$i]} then A (1 player / note / Mii)"
