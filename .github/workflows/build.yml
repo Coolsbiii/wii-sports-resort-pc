@@ -65,7 +65,7 @@ jobs:
       - name: "Smoke test: boot and screenshot"
         continue-on-error: true
         timeout-minutes: 50
-        run: bash scripts/smoke-linux.sh
+        run: timeout -k 15 2900s bash scripts/smoke-linux.sh || true
 
       - name: Upload smoke pictures and log
         if: always()

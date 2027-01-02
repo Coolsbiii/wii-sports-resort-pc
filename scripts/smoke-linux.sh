@@ -4,6 +4,12 @@
 # swings) and photographs every gate. The runtime recreates its pipe itself (unlink +
 # mkfifo), so the writer connects only after the pipe appears.
 #
+# v33 — v32 with the two fixes run 54 pointed at: a shot (snap) now waits up to 35 s for the
+# runtime to write it (a 20 s frame left no file, so every screen compare read "unchanged"
+# and the script clicked on while the game had already moved on — run 54's dialog closed on
+# the first Continue click and the script never saw it); the title holds A and B until the
+# screen actually changes; wait_change is defined before the watch loop uses it.
+#
 # v32 — v31 with the fingertip map re-measured from the drawn hand: fingertip = (304, 286) +
 # (345, 358) * pointer (the y scale is nearly double the first estimate — every earlier y
 # was too small, so buttons were missed from below). Continue 0.23 0.25, Guest A OK 0.31
@@ -138,14 +144,18 @@ route "run ${GITHUB_RUN_NUMBER:-local} commit ${GITHUB_SHA:-none}"
   # seconds down, then up, then a moment before anything else.
   tap() { echo "hold $1" >&9; sleep 5; echo "release $1" >&9; sleep 0.5; route "tap $1"; }
 
-  # A photograph into a fixed file, waiting until the runtime has written all of it.
+  # A photograph into a fixed file, waiting until the runtime has written all of it. The
+  # shot command goes through the same control pipe as the input, and the game can take
+  # 20 s to run one frame on the software renderer — a shorter wait returned with no file
+  # and every screen-compare then read as "unchanged" (run 54 sat on the Mii dialog after
+  # it had already closed).
   snap() {  # snap <name>: leaves the path in SNAP
     SNAP="$HERE/smoke/$1"
     rm -f "$SNAP"
     printf 'shot %s\n' "$SNAP" >&9
-    for i in $(seq 1 24); do [ -s "$SNAP" ] && break; sleep 0.25; done
+    for i in $(seq 1 140); do [ -s "$SNAP" ] && break; sleep 0.25; done
     local last=-1 size
-    for i in $(seq 1 20); do
+    for i in $(seq 1 40); do
       size=$(stat -c %s "$SNAP" 2>/dev/null || echo 0)
       [ "$size" -gt 0 ] && [ "$size" = "$last" ] && break
       last=$size
@@ -165,6 +175,28 @@ route "run ${GITHUB_RUN_NUMBER:-local} commit ${GITHUB_SHA:-none}"
     verdict=${out%% *}
     [ -n "$verdict" ] || verdict=unknown
     echo "$verdict ${out#* }"
+  }
+
+  # Wait for the screen to change from the reference shot (a menu opened, a dialog came
+  # up, the court loaded). Prints the verdict in CHANGED. A pointer move does not count.
+  # The limit is wall-clock seconds (SECONDS), not a count of loops: a snap can take a few
+  # seconds when the game is slow.
+  wait_change() {  # wait_change <ref.ppm> <timeout seconds>
+    local ref=$1 limit=$2 deadline out
+    deadline=$((SECONDS + limit))
+    CHANGED=same
+    while [ "$SECONDS" -lt "$deadline" ]; do
+      snap poll-c.ppm
+      out=$(python3 scripts/screen-state.py "$ref" "$HERE/smoke/poll-c.ppm" --compare 2>/dev/null | head -1)
+      if [ "${out%% *}" = changed ]; then
+        CHANGED=changed
+        route "screen changed after $((limit - (deadline - SECONDS)))s (${out#* })"
+        return 0
+      fi
+      sleep 4
+    done
+    route "screen unchanged after ${limit}s"
+    return 1
   }
 
   # 1. Boot: the health notice and the wrist strap notice. Tap A through them.
@@ -198,14 +230,23 @@ route "run ${GITHUB_RUN_NUMBER:-local} commit ${GITHUB_SHA:-none}"
       continue
     fi
     if [ "$verdict" = title ]; then
-      # The title screen ("Press A and B together"): hold both, let go, look again.
+      # The title screen ("Press A and B together"): hold both until the screen changes
+      # (the game can take many seconds to run the frame that sees it), then let go.
+      snap poll-ref.ppm
       echo "hold a" >&9
       echo "hold b" >&9
       route "hold a + b (title screen)"
-      sleep 3
+      if wait_change "$HERE/smoke/poll-ref.ppm" 12; then
+        echo "release a" >&9
+        echo "release b" >&9
+        sleep 2
+        shot "title $tries"
+        advanced=1
+        break
+      fi
       echo "release a" >&9
       echo "release b" >&9
-      sleep 4
+      sleep 3
       shot "title $tries"
       now2=$(screen_now)
       route "after a+b: $now2"
@@ -236,28 +277,6 @@ route "run ${GITHUB_RUN_NUMBER:-local} commit ${GITHUB_SHA:-none}"
     sleep 3
   done
   route "watch done: seen_motion=$seen_motion advanced=$advanced tries=$tries"
-
-  # Wait for the screen to change from the reference shot (a menu opened, a dialog came
-  # up, the court loaded). Prints the verdict in CHANGED. A pointer move does not count.
-  # The limit is wall-clock seconds (SECONDS), not a count of loops: a snap can take a few
-  # seconds when the game is slow.
-  wait_change() {  # wait_change <ref.ppm> <timeout seconds>
-    local ref=$1 limit=$2 deadline out
-    deadline=$((SECONDS + limit))
-    CHANGED=same
-    while [ "$SECONDS" -lt "$deadline" ]; do
-      snap poll-c.ppm
-      out=$(python3 scripts/screen-state.py "$ref" "$HERE/smoke/poll-c.ppm" --compare 2>/dev/null | head -1)
-      if [ "${out%% *}" = changed ]; then
-        CHANGED=changed
-        route "screen changed after $((limit - (deadline - SECONDS)))s (${out#* })"
-        return 0
-      fi
-      sleep 4
-    done
-    route "screen unchanged after ${limit}s"
-    return 1
-  }
 
   # 3-6. From the sport tiles to the match, one screen at a time. Each click sets the
   #    pointer, holds A down, and keeps it down until the screen actually changes (the game
